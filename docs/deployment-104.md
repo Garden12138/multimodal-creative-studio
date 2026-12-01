@@ -209,11 +209,100 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8089/v2/health
 
 如果 Studio 页面也要退回旧实现，在 Studio 目录切回部署前的提交再执行 `./scripts/start.sh`。不要删除 `h3-minimax-native-v2` 目录。
 
+## Music3 升级
+
+这一节是操作手册。2026-12-01 的 104 页面验收已经完成，证据在 `docs/reports/studio-v3-final-acceptance-2026-12-01.md`。升级时先核对实际 SHA，再执行下面的命令。不要在未核对 SHA 时猜测提交。
+
+Studio 仍用 Conda 环境 `h3-video-studio`，不要改用 Inference API 的环境或仓库旧 `.venv`。不新增音乐密钥、端口或 GPU 参数。只重启 8088。8090、8189、8190 保持运行，8089 不要恢复。
+
+升级前先记录并备份，备份放在仓库外，权限保持 600。不要打印密钥，也不要清空浏览器 `localStorage`：
+
+```bash
+conda activate h3-video-studio
+cd ~/ai-services/multimodal-creative-studio
+export STUDIO_PYTHON="$CONDA_PREFIX/bin/python"
+test -x "$STUDIO_PYTHON"
+git status --short --branch
+git log -1 --oneline
+ss -lntp | grep -E ':(8088|8089|8090|8189|8190)\b'
+./scripts/status.sh
+curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
+umask 077
+BACKUP="$HOME/ai-services/backups/studio-before-music3-$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$BACKUP"
+git rev-parse HEAD > "$BACKUP/commit.txt"
+git branch --show-current > "$BACKUP/branch.txt"
+cp -a .env "$BACKUP/.env"
+chmod 600 "$BACKUP/.env"
+```
+
+如果 104 的 origin 只跟踪一个分支，先补上目标分支的 refspec，再 fetch。不要 `reset --hard` 或 `clean`：
+
+```bash
+BRANCH=feature/music3-integration
+REFSPEC="+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+if ! git config --get-all remote.origin.fetch | grep -Fxq "$REFSPEC"; then
+    git config --add remote.origin.fetch "$REFSPEC"
+fi
+git fetch origin
+git rev-parse "origin/$BRANCH"
+./scripts/stop.sh
+ss -lntp | grep -E ':(8088|8090|8189|8190)\b'
+if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+    git switch "$BRANCH" && git merge --ff-only "origin/$BRANCH"
+else
+    git switch --track -c "$BRANCH" "origin/$BRANCH"
+fi
+git rev-parse HEAD
+"$STUDIO_PYTHON" -m pip check
+"$STUDIO_PYTHON" -m unittest discover -s tests -t . -v
+"$STUDIO_PYTHON" -m compileall -q studio app.py
+STUDIO_PYTHON="$STUDIO_PYTHON" ./scripts/start.sh --dry-run
+STUDIO_PYTHON="$STUDIO_PYTHON" ./scripts/start.sh
+./scripts/status.sh
+curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
+```
+
+健康结果里的 `providers.image`、`providers.video`、`providers.music` 要分别查看。顶层 `inference` 为 ok 不能单独代表音乐可用。8089 不应重新监听。
+
+页面打开 `http://192.168.10.104:8088`。音乐验收输入、刷新和下载步骤见 `spec/05-music3-integration.md` 与 `docs/studio-music3-implementation.md`。需要检查 Range 时，只用刚刚生成的 Studio 任务编号：
+
+```bash
+TASK_ID='<实际32位任务ID>'
+curl --noproxy '*' -sS -D - -o /tmp/studio-music-range.bin \
+  -H 'Range: bytes=0-1' \
+  "http://127.0.0.1:8088/api/tasks/music/$TASK_ID/file"
+```
+
+预期是 206、`audio/mpeg`、`Content-Range` 和 2 字节。不要把上游签名地址贴进命令。
+
+回退只动 Studio。先 `./scripts/stop.sh`，确认工作区没有新的本地修改，再按 `$BACKUP/commit.txt` 里的旧 SHA 检出。分支已经移动时用该 SHA 做 detached checkout，不要覆盖分支。必要时从同一次备份恢复 `.env` 并 `chmod 600`。然后用原来的 Conda 和 `./scripts/start.sh` 启动。保留浏览器历史。旧页面可能暂时不认识音乐记录，回退后不要提交新任务把历史覆盖掉。不要恢复 8089，也不要停止 8090、8189、8190。
+
+## 播放和历史修复后的更新
+
+`cfc2a50` 之后的页面修复仍只替换 8088 上的 Studio。不要清空浏览器 `localStorage`，否则旧的 `studio.v2.history` 无法拆进三个新键。已经不在这个键里的记录，页面无法恢复。
+
+```bash
+cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/music3-integration
+git merge --ff-only origin/feature/music3-integration
+git rev-parse HEAD
+"$STUDIO_PYTHON" -m unittest discover -s tests -t . -v
+./scripts/stop.sh
+STUDIO_PYTHON="$STUDIO_PYTHON" ./scripts/start.sh
+curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
+```
+
+浏览器强制刷新 `http://192.168.10.104:8088`。分别打开图片、视频、音乐，确认只看到对应历史。音乐结果卡应能直接播放和下载，页面左侧不再有试听栏。
+
 ## 页面操作
 
-1. 打开 `http://192.168.10.104:8088`。页头应能显示图片和视频状态。
+1. 打开 `http://192.168.10.104:8088`。页头应分别显示图片、视频和音乐状态。音乐不可用时，图片和视频仍可提交。
 2. 切到图片，分别用 1024×1024 和 2048×2048 各生成一张，确认预览和下载。
 3. 切到视频。文生视频直接提交。图生视频上传一张参考图。首末帧上传两张图。三种都要能播放和下载。
 4. 刷新页面。刚才的任务还在，并且状态来自 8090，而不是本地缓存的“已完成”。
 5. 查看页面源代码和网络请求，确认没有 `INFERENCE_API_KEY`，也没有发往 8189、8190、8089 的请求。
 6. 同一次点击只产生一个 8090 任务。失败或“提交状态不确定”时不要再点一次，除非确实要新建另一个任务。
+7. 音乐模式使用曲风描述，歌词可选。先用 15 秒做页面验收。超过 60 秒的最大时长尚未作为 Studio 真机能力验收，不要把它当成已测时长。
+8. 音乐任务生成中刷新页面，应恢复同一个任务编号，不应自动再创建。完成后用页面播放、暂停、拖动和下载。下载响应应为 `audio/mpeg`。

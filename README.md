@@ -1,12 +1,12 @@
 # Multimodal Creative Studio
 
-本地图片 / 视频创作页面。浏览器只访问 Studio；Studio 再调用已经发布的 multimodal-inference-api 1.0.0。Studio 不加载模型，不管理 GPU，也不直接请求 ComfyUI。
+本地图片、视频和音乐创作页面。浏览器只访问 Studio；Studio 再调用 multimodal-inference-api。图片和视频走已经接入的 1.0.0 路由，音乐走 1.1.0 的文生音乐路由。Studio 不加载模型，不管理 GPU，也不直接请求 ComfyUI。
 
 ```text
-Browser -> Studio :8088 -> Inference API :8090 -> ComfyUI :8189 / :8190
+Browser -> Studio :8088 -> Inference API :8090 -> 图片 / 视频 / 音乐推理
 ```
 
-旧的 Native API `:8089` 不再被 Studio 调用。操作人员确认它已在 104 验收后下线。
+旧的 Native API `:8089` 不再被 Studio 调用。操作人员确认它已在 104 验收后下线。Music3 的当前规格见 `spec/05-music3-integration.md`。
 
 ## 本地检查
 
@@ -17,7 +17,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -t .
 ```
 
-2026-11-16 在本仓库执行：`unittest` 28 项通过。这是 mock 测试，不是 104 真生成。同一天的 104 页面验收见 `docs/studio-v2-acceptance.md`。
+2026-11-16 的图片和视频验收见 `docs/studio-v2-acceptance.md`，当时是 29 项 mock 测试。Music3 的本地 mock 结果见 `docs/studio-music3-implementation.md`。这些都不是 104 真生成，也不是人工试听结论。
 
 ## 配置
 
@@ -41,6 +41,6 @@ python -m unittest discover -s tests -t .
 
 浏览器打开 `http://127.0.0.1:8088`。104 上是 `http://192.168.10.104:8088`。
 
-历史记录保存在浏览器 `localStorage`，键名 `studio.v2.history`。刷新后用任务编号向 8090 查询真实状态。旧的 Studio SQLite 不迁移。
+图片、视频、音乐各自保存浏览器历史，键名分别是 `studio.v3.history.image`、`studio.v3.history.video`、`studio.v3.history.music`。旧的 `studio.v2.history` 会在打开页面时拆开，原键保留。刷新后用任务编号向 8090 查询真实状态。旧的 Studio SQLite 不迁移。
 
-接入细节见 `docs/inference-api-integration.md`，104 操作见 `docs/deployment-104.md`。
+接入细节见 `docs/inference-api-integration.md`，音乐契约见 `spec/05-music3-integration.md`，104 操作见 `docs/deployment-104.md`。

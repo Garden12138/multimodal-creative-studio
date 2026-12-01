@@ -14,6 +14,7 @@ class FrontendContractTests(unittest.TestCase):
         for required in (
             "图片",
             "视频",
+            "音乐",
             "1024x1024",
             "2048x2048",
             "文生视频",
@@ -22,20 +23,26 @@ class FrontendContractTests(unittest.TestCase):
             "5 秒视频",
             "pick-image",
             "pick-video",
+            "pick-music",
             "/api/health",
             "/api/generate/image",
             "/api/generate/video",
+            "/api/generate/music",
         ):
             self.assertIn(required, self.html)
-        for banned in ("Music3", "音乐生成", "MiniMax-Music", "/api/v1/tasks", "8089", "8189", "8190", "8090", "comfyui", "INFERENCE_API_KEY"):
+        for banned in ("/api/v1/tasks", "8089", "8189", "8190", "8191", "8090", "comfyui", "INFERENCE_API_KEY", "innerHTML"):
             self.assertNotIn(banned, self.html)
 
     def test_history_stores_only_the_task_index(self):
-        self.assertEqual(self.html.count("localStorage.setItem"), 1)
-        self.assertIn("studio.v2.history", self.html)
-        start = self.html.index("function persistedHistory")
-        block = self.html[start : self.html.index("function ", start + 1)]
-        for field in ("task_id", "media_type", "mode", "prompt", "size", "duration", "created_at"):
+        store = (ROOT / "studio" / "history_store.js").read_text(encoding="utf-8")
+        self.assertIn("studio.v2.history", store)
+        self.assertIn("studio.v3.history.image", store)
+        self.assertIn("studio.v3.history.video", store)
+        self.assertIn("studio.v3.history.music", store)
+        self.assertIn("/assets/history-store.js", self.html)
+        start = store.index("function persistedHistory")
+        block = store[start : store.index("function ", start + 1)]
+        for field in ("task_id", "media_type", "mode", "prompt", "size", "duration", "created_at", "lyrics", "max_duration", "seed"):
             self.assertIn(field, block)
         for banned in ("status", "signature", "url", "api_key", "Authorization", "expires"):
             self.assertNotIn(banned, block)
@@ -48,15 +55,43 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("失败", self.html)
         self.assertIn("提交状态不确定", self.html)
         self.assertIn("不会自动重新提交", self.html)
-        self.assertIn("setInterval(() => refreshTasks(), 5000)", self.html)
+        self.assertIn("setInterval(() => { void startPoll(false); }, 5000)", self.html)
         submit = self.html[self.html.index("addEventListener('submit'") :]
         self.assertLess(submit.index("if (!body.task_id)"), submit.index("rememberTask("))
         self.assertLess(submit.index("rememberTask("), submit.index("$('prompt').value = ''"))
         self.assertEqual(submit.count("/api/generate/image"), 1)
         self.assertEqual(submit.count("/api/generate/video"), 1)
+        self.assertEqual(submit.count("/api/generate/music"), 1)
         self.assertNotIn("while (", self.html)
         self.assertIn("/api/tasks/${encodeURIComponent(record.media_type)}/${encodeURIComponent(record.task_id)}", self.html)
         self.assertIn("download=1", self.html)
+
+    def test_music_page_contract(self):
+        self.assertIn('id="pick-music"', self.html)
+        self.assertIn('id="lyrics"', self.html)
+        self.assertIn('id="seed"', self.html)
+        self.assertIn('type="text"', self.html)
+        self.assertIn('inputmode="numeric"', self.html)
+        self.assertIn("18446744073709551615", self.html)
+        self.assertIn("可能已经提交，请勿自动重试", self.html)
+        self.assertIn("暂时无法查询", self.html)
+        self.assertIn("document.createElement('audio')", self.html)
+        self.assertIn("preload = 'metadata'", self.html)
+        self.assertIn("audio.controls = true", self.html)
+        self.assertNotIn('id="stage"', self.html)
+        self.assertNotIn("mode-music", self.html)
+        self.assertNotIn("试听", self.html)
+        self.assertIn("请求最大时长", self.html)
+        self.assertIn("浏览器时长", self.html)
+        self.assertIn("刷新文件状态", self.html)
+        self.assertIn("重新加载文件", self.html)
+        self.assertIn("超过 60 秒", self.html)
+        self.assertIn("textContent", self.html)
+        self.assertNotIn("autoplay", self.html)
+        seed_start = self.html.index("function canonicalSeed")
+        seed_block = self.html[seed_start : self.html.index("function ", seed_start + 1)]
+        for banned in ("Number", "parseInt", "parseFloat", "BigInt"):
+            self.assertNotIn(banned, seed_block)
 
 
 if __name__ == "__main__":

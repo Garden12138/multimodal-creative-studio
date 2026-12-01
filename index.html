@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Multimodal Creative Studio · 图片与视频</title>
+  <title>Multimodal Creative Studio · 图片、视频与音乐</title>
   <style>
     :root {
       color-scheme: dark;
@@ -36,6 +36,18 @@
     .health.offline .health-dot { background:#f49c98; box-shadow:0 0 0 3px #3e292c; }
     .record-count { font-size:12px; border:1px solid var(--line); padding:8px 11px; border-radius:10px; color:#c2c6cd; white-space:nowrap; }
     .shell { flex:1; min-height:0; width:min(1160px,calc(100% - 52px)); margin:0 auto; display:flex; flex-direction:column; }
+    .conversation { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+    .heard-duration { margin:8px 0 0; color:var(--sub); font-size:12px; line-height:1.6; }
+    .msg-content audio { display:block; width:100%; margin-top:8px; }
+    .lyrics-panel, .music-settings { margin:0 0 10px; min-width:0; }
+    .lyrics-panel summary, #seed-panel summary { cursor:pointer; color:var(--sub); font-size:12px; margin-bottom:8px; }
+    #lyrics { display:block; width:100%; min-height:88px; max-height:180px; resize:vertical; background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:12px; padding:10px 12px; }
+    .duration-picks { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .duration-pick[aria-pressed="true"] { background:var(--accent); color:#142116; border-color:transparent; font-weight:700; }
+    .custom-duration { display:flex; align-items:center; gap:6px; color:var(--sub); font-size:12px; min-width:0; }
+    .custom-duration input, #seed { background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:9px; padding:8px 10px; min-width:0; width:9.5rem; }
+    #seed { width:min(100%, 280px); }
+    button.download { background:transparent; font:inherit; }
     .thread { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:30px 10px 24px; scrollbar-width:thin; scrollbar-color:#343841 transparent; }
     .intro { display:grid; place-items:center; text-align:center; min-height:100%; padding:26px 12px 55px; }
     .intro-symbol { font-size:46px; line-height:1; display:block; margin-bottom:22px; }
@@ -109,7 +121,9 @@
     .mode-select { background:#2b2e35; color:#f0f2f1; border:1px solid #454a52; border-radius:9px;
       padding:8px 11px; font-size:12px; max-width:134px; min-height:36px; }
     .setting { background:#2b2e35; border:1px solid #41454d; border-radius:9px; padding:8px 10px; color:#d2d5d9; font-size:12px; white-space:nowrap; }
-    .setting-quiet { font-size:11px; color:var(--muted); padding-left:2px; white-space:nowrap; }
+    .setting-quiet, .duration-note { font-size:11px; color:var(--muted); padding-left:2px; }
+    .setting-quiet { white-space:nowrap; }
+    .duration-note { margin:8px 0; line-height:1.6; white-space:normal; }
     .generate { border:0; background:var(--accent); color:#142116; border-radius:10px; padding:10px 16px;
       font-size:14px; font-weight:700; white-space:nowrap; min-height:39px; }
     .generate:hover:not(:disabled) { background:var(--accent-h); }
@@ -126,11 +140,12 @@
     .footer-note { flex:none; text-align:center; font-size:10px; color:#6f757e; padding:0 8px 9px; }
     @media (max-width:700px) {
       .header,.shell { width:calc(100% - 28px); }
-      .header { padding:16px 0 14px; }
+      .header { padding:16px 0 14px; flex-wrap:wrap; align-items:flex-start; }
+      .header-right { width:100%; flex-wrap:wrap; justify-content:space-between; }
+      .health { max-width:none; }
       h1 { font-size:17px; }
       .logo { font-size:24px; width:29px; }
       .subtitle { font-size:10px; }
-      .health { max-width:42vw; }
       .record-count { padding:7px 9px; font-size:11px; }
       .thread { padding:20px 0 14px; }
       .message { gap:7px; }
@@ -146,6 +161,8 @@
       .settings { gap:5px; }
       .mode-select,.setting { padding:7px; font-size:11px; }
       .generate { min-width:88px; padding:9px 10px; font-size:12px; }
+      .custom-duration { flex-direction:column; align-items:stretch; width:100%; }
+      .custom-duration input, #seed { width:100%; }
     }
     @media (max-height:620px) { .composer textarea { min-height:54px; } .header { padding:11px 0; } }
     @media (prefers-reduced-motion:reduce) { .spinner { animation:none; } }
@@ -154,15 +171,16 @@
 <body>
   <div class="app">
     <header class="header">
-      <div class="brand"><div class="logo" aria-hidden="true">✳</div><div><h1>Multimodal Creative Studio</h1><p class="subtitle">本地图片与视频 · 对话式创作工作台</p></div></div>
+      <div class="brand"><div class="logo" aria-hidden="true">✳</div><div><h1>Multimodal Creative Studio</h1><p class="subtitle">本地图片、视频与音乐 · 对话式创作工作台</p></div></div>
       <div class="header-right">
         <div class="health" id="health" aria-live="polite"><span class="health-dot"></span><span id="health-text">模型服务检查中</span></div>
         <span class="record-count" id="record-count">最近 0 条记录</span>
       </div>
     </header>
     <main class="shell">
+      <div class="conversation">
       <section class="thread" id="thread" aria-label="生成对话记录" aria-live="off">
-        <div class="intro" id="intro"><div><span class="intro-symbol">✳</span><h2>把想象变成画面</h2><p>选择图片或视频，描述想要的内容。<br>图片支持 1024×1024 与 2048×2048；视频支持文生、图生和首末帧。</p><small>图片与视频分别排队 · 刷新后保留历史</small></div></div>
+        <div class="intro" id="intro"><div><span class="intro-symbol">✳</span><h2 id="intro-title">把想象变成画面</h2><p id="intro-copy">选择图片、视频或音乐，描述想要的内容。<br>图片支持 1024×1024 与 2048×2048；视频支持文生、图生和首末帧。<br>音乐填写曲风，歌词可以留空。</p><small id="intro-note">三种创作分别保留历史 · 刷新后继续查询</small></div></div>
       </section>
       <section class="composer-wrap" id="composer-label" aria-label="创建视频">
         <div class="composer"><form id="form">
@@ -183,12 +201,33 @@
             </div>
           </div>
           <textarea id="prompt" maxlength="2000" required placeholder="描述你想生成的画面、动作、镜头与声音……" aria-label="生成提示词"></textarea>
+          <details class="lyrics-panel" id="lyrics-panel" hidden>
+            <summary>歌词（可选）</summary>
+            <textarea id="lyrics" maxlength="20000" placeholder="可留空。保留换行，也可写 [Verse] / [Chorus]。空歌词不保证绝对无人声。" aria-label="歌词"></textarea>
+          </details>
+          <div class="music-settings" id="music-settings" hidden>
+            <div class="duration-picks" role="group" aria-label="最大时长">
+              <button type="button" class="setting duration-pick" data-duration="15" id="dur-15" aria-pressed="true">15 秒</button>
+              <button type="button" class="setting duration-pick" data-duration="30" id="dur-30" aria-pressed="false">30 秒</button>
+              <button type="button" class="setting duration-pick" data-duration="60" id="dur-60" aria-pressed="false">60 秒</button>
+              <label class="custom-duration">自定义
+                <input id="custom-duration" type="text" inputmode="decimal" autocomplete="off" placeholder="0.04–360" aria-label="自定义最大时长">
+              </label>
+            </div>
+            <p class="duration-note">这是请求的最大时长，不是成片长度。</p>
+            <p class="notice" id="long-duration-hint" hidden>超过 60 秒尚未真实验证，长任务可能超过 90 分钟上游超时。</p>
+            <details id="seed-panel">
+              <summary>种子（可选）</summary>
+              <input id="seed" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="留空为随机，只输入十进制数字" aria-label="种子">
+            </details>
+          </div>
           <p class="notice" id="notice" role="status" aria-live="polite"></p>
           <div class="composer-footer">
             <div class="settings">
-              <div class="modality" role="group" aria-label="选择图片或视频">
+              <div class="modality" role="group" aria-label="选择图片、视频或音乐">
                 <button type="button" id="pick-image" aria-pressed="false">图片</button>
                 <button type="button" id="pick-video" aria-pressed="true">视频</button>
+                <button type="button" id="pick-music" aria-pressed="false">音乐</button>
               </div>
               <select id="resolution" class="mode-select" aria-label="选择图片分辨率" hidden>
                 <option value="1024x1024">1024×1024</option>
@@ -201,32 +240,40 @@
               </select>
               <span class="setting" id="duration-chip">5 秒视频</span>
               <span class="setting" id="size-chip">0.2 MP</span>
-              <span class="setting-quiet" id="queue-note">图片与视频分别排队</span>
+              <span class="setting-quiet" id="queue-note">图片、视频与音乐分别排队</span>
             </div>
             <button class="generate" id="generate" type="submit">✳ 生成视频 ↗</button>
           </div>
         </form></div>
       </section>
+      </div>
     </main>
-    <footer class="footer-note">MiniMax H3 · 公司内网 · 图片与视频由本地推理服务生成</footer>
+    <footer class="footer-note">公司内网 · 图片、视频与音乐由本地推理服务生成</footer>
   </div>
+  <script src="/assets/history-store.js"></script>
   <script>
   'use strict';
   const $ = id => document.getElementById(id);
-  const MODE_NAME = {t2i:'文生图', t2v:'文生视频', i2v:'图生视频', flf:'首末帧视频'};
-  const MEDIA_NAME = {image:'图片', video:'视频'};
+  const MODE_NAME = {t2i:'文生图', t2v:'文生视频', i2v:'图生视频', flf:'首末帧视频', t2m:'文生音乐'};
+  const MEDIA_NAME = {image:'图片', video:'视频', music:'音乐'};
   const STATE_NAME = {queued:'排队中', running:'生成中', succeeded:'已完成', failed:'失败', needs_review:'提交状态不确定'};
   const TERMINAL_STATUS = new Set(['succeeded', 'failed', 'needs_review']);
-  const STORAGE_KEY = 'studio.v2.history';
+  const MODALITIES = ['image', 'video', 'music'];
   let mediaType = 'video';
   let sending = false;
-  let initialized = false;
-  let refreshing = false;
+  let refreshToken = 0;
   const rendered = new Map();
   const live = new Map();
   const uploadPreviews = {first:null, last:null};
   const localAttachmentPreviews = new Map();
-  let history = loadHistory();
+  const scrollMemory = {image:0, video:0, music:0};
+  const drafts = {
+    image: {prompt:'', resolution:'1024x1024'},
+    video: {prompt:'', mode:'t2v'},
+    music: {prompt:'', lyrics:'', shortcut:'15', custom:'', seed:''}
+  };
+  const loaded = StudioHistory.migrateStoredHistories(localStorage);
+  const histories = loaded.histories || {image:[], video:[], music:[]};
 
   function element(tag, cls, text) {
     const node = document.createElement(tag);
@@ -245,6 +292,14 @@
     if (Number.isNaN(time)) return '';
     return `${Math.max(0, Math.floor((Date.now() - time) / 1000))} 秒`;
   }
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  }
+  function formatSeconds(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return '未记录';
+    return `${value} 秒`;
+  }
   function setNotice(message, isError=false) {
     const notice = $('notice');
     notice.textContent = message;
@@ -253,48 +308,33 @@
   function labelFor(task) {
     return `${MEDIA_NAME[task.media_type] || task.media_type} · ${MODE_NAME[task.mode] || task.mode}`;
   }
-  function persistedHistory(records) {
-    return records.slice(-30).map(item => ({
-      task_id: item.task_id,
-      media_type: item.media_type,
-      mode: item.mode,
-      prompt: item.prompt,
-      size: item.media_type === 'image' ? item.size : '',
-      duration: item.media_type === 'video' ? 5 : null,
-      created_at: item.created_at
-    }));
-  }
-  function loadHistory() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      if (!Array.isArray(parsed)) return [];
-      return parsed.filter(validRecord).map(item => ({
-        task_id: item.task_id,
-        media_type: item.media_type,
-        mode: item.mode,
-        prompt: item.prompt,
-        size: item.media_type === 'image' && typeof item.size === 'string' ? item.size : '',
-        duration: item.media_type === 'video' ? 5 : null,
-        created_at: item.created_at
-      })).slice(-30);
-    } catch (_error) {
-      return [];
-    }
-  }
-  function validRecord(item) {
-    return Boolean(item)
-      && typeof item.task_id === 'string'
-      && /^[0-9a-f]{32}$/.test(item.task_id)
-      && (item.media_type === 'image' || item.media_type === 'video')
-      && typeof item.mode === 'string'
-      && typeof item.prompt === 'string'
-      && typeof item.created_at === 'string';
+  function persistModality(kind) {
+    localStorage.setItem(StudioHistory.HISTORY_KEYS[kind], JSON.stringify(StudioHistory.persistedHistory(histories[kind])));
   }
   function rememberTask(record) {
-    history = history.filter(item => item.task_id !== record.task_id);
-    history.push(record);
-    if (history.length > 30) history = history.slice(history.length - 30);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedHistory(history)));
+    const kind = record.media_type;
+    const list = histories[kind].filter(item => item.task_id !== record.task_id);
+    list.push(record);
+    histories[kind] = list.slice(-30);
+    persistModality(kind);
+  }
+  function canonicalSeed(raw) {
+    const text = String(raw == null ? '' : raw).trim();
+    if (!text) return '';
+    if (!/^[0-9]+$/.test(text)) return null;
+    const canonical = text.replace(/^0+(?=\d)/, '');
+    const limit = '18446744073709551615';
+    if (canonical.length > limit.length) return null;
+    if (canonical.length === limit.length && canonical > limit) return null;
+    return canonical;
+  }
+  function parseDuration(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    if (!/^\d+(\.\d+)?$/.test(raw)) return {error:true};
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0.04 || value > 360) return {error:true};
+    return value;
   }
   function resultUrl(task) {
     if (task.status !== 'succeeded' || !task.file_ready) return '';
@@ -305,31 +345,124 @@
     if (typeof task.error === 'string' && task.error) return task.error;
     return fallback;
   }
+  function selectedShortcut() {
+    const pressed = document.querySelector('.duration-pick[aria-pressed="true"]');
+    return pressed ? pressed.dataset.duration : (drafts.music.shortcut || '15');
+  }
+  function readDraftFromForm() {
+    if (mediaType === 'image') {
+      drafts.image.prompt = $('prompt').value;
+      drafts.image.resolution = $('resolution').value;
+    } else if (mediaType === 'video') {
+      drafts.video.prompt = $('prompt').value;
+      drafts.video.mode = $('mode').value;
+    } else {
+      drafts.music.prompt = $('prompt').value;
+      drafts.music.lyrics = $('lyrics').value;
+      drafts.music.shortcut = selectedShortcut();
+      drafts.music.custom = $('custom-duration').value;
+      drafts.music.seed = $('seed').value;
+    }
+  }
+  function applyDraft() {
+    if (mediaType === 'image') {
+      $('prompt').value = drafts.image.prompt;
+      $('resolution').value = drafts.image.resolution;
+    } else if (mediaType === 'video') {
+      $('prompt').value = drafts.video.prompt;
+      $('mode').value = drafts.video.mode;
+    } else {
+      $('prompt').value = drafts.music.prompt;
+      $('lyrics').value = drafts.music.lyrics;
+      $('custom-duration').value = drafts.music.custom;
+      $('seed').value = drafts.music.seed;
+      for (const button of document.querySelectorAll('.duration-pick')) {
+        button.setAttribute('aria-pressed', button.dataset.duration === drafts.music.shortcut ? 'true' : 'false');
+      }
+    }
+  }
+  function currentDuration() {
+    const custom = $('custom-duration').value.trim();
+    if (custom) return parseDuration(custom);
+    return Number(selectedShortcut() || '15');
+  }
+  function refreshDurationHint() {
+    const hint = $('long-duration-hint');
+    if (mediaType !== 'music') { hint.hidden = true; return; }
+    const value = currentDuration();
+    hint.hidden = !(typeof value === 'number' && value > 60);
+  }
+  function updateIntro() {
+    const copy = {
+      image: ['把想象变成画面', '描述画面、风格、光线和构图。支持 1024×1024 与 2048×2048。'],
+      video: ['把想象变成画面', '描述画面、动作、镜头与声音。支持文生、图生和首末帧。'],
+      music: ['把曲风变成音乐', '描述曲风、节奏、乐器、氛围和人声。歌词可以留空。']
+    };
+    $('intro-title').textContent = copy[mediaType][0];
+    $('intro-copy').textContent = copy[mediaType][1];
+  }
   function updateComposer() {
     const image = mediaType === 'image';
+    const music = mediaType === 'music';
+    const video = mediaType === 'video';
     $('pick-image').setAttribute('aria-pressed', image ? 'true' : 'false');
-    $('pick-video').setAttribute('aria-pressed', image ? 'false' : 'true');
+    $('pick-video').setAttribute('aria-pressed', video ? 'true' : 'false');
+    $('pick-music').setAttribute('aria-pressed', music ? 'true' : 'false');
     $('resolution').hidden = !image;
-    $('mode').hidden = image;
-    $('duration-chip').hidden = image;
-    $('size-chip').hidden = image;
+    $('mode').hidden = !video;
+    $('duration-chip').hidden = !video;
+    $('size-chip').hidden = !video;
+    $('lyrics-panel').hidden = !music;
+    $('music-settings').hidden = !music;
     const mode = $('mode').value;
-    $('upload-zone').hidden = image || mode === 't2v';
-    $('last-tile').hidden = image || mode !== 'flf';
+    $('upload-zone').hidden = !video || mode === 't2v';
+    $('last-tile').hidden = !video || mode !== 'flf';
     $('first-title').textContent = mode === 'flf' ? '上传首帧图片' : '上传参考图片';
-    $('prompt').placeholder = image
-      ? '描述你想生成的画面、风格、光线和构图……'
-      : mode === 't2v'
-        ? '描述你想生成的画面、动作、镜头与声音……'
-        : mode === 'i2v'
-          ? '描述参考图里的主体如何运动，尽量保持人物和场景一致……'
-          : '描述首帧到末帧之间的运动过程、镜头和声音……';
-    $('generate').textContent = image ? '✳ 生成图片 ↗' : '✳ 生成视频 ↗';
-    $('composer-label').setAttribute('aria-label', image ? '创建图片' : '创建视频');
+    $('prompt').maxLength = music ? 4000 : 2000;
+    $('prompt').placeholder = music
+      ? '描述曲风、节奏、乐器、氛围和人声'
+      : image
+        ? '描述你想生成的画面、风格、光线和构图……'
+        : mode === 't2v'
+          ? '描述你想生成的画面、动作、镜头与声音……'
+          : mode === 'i2v'
+            ? '描述参考图里的主体如何运动，尽量保持人物和场景一致……'
+            : '描述首帧到末帧之间的运动过程、镜头和声音……';
+    if (!$('generate').disabled) $('generate').textContent = image ? '✳ 生成图片 ↗' : music ? '✳ 生成音乐 ↗' : '✳ 生成视频 ↗';
+    $('composer-label').setAttribute('aria-label', image ? '创建图片' : music ? '创建音乐' : '创建视频');
+    updateIntro();
+    refreshDurationHint();
   }
-  $('pick-image').addEventListener('click', () => { mediaType = 'image'; updateComposer(); setNotice(''); });
-  $('pick-video').addEventListener('click', () => { mediaType = 'video'; updateComposer(); setNotice(''); });
+  function selectedShortcutValue() { return selectedShortcut(); }
+  function switchMedia(next) {
+    if (next === mediaType) return;
+    readDraftFromForm();
+    scrollMemory[mediaType] = $('thread').scrollTop;
+    mediaType = next;
+    refreshToken += 1;
+    applyDraft();
+    updateComposer();
+    setNotice('');
+    for (const entry of rendered.values()) entry.turn.remove();
+    rendered.clear();
+    paintCurrent(false);
+    $('thread').scrollTop = scrollMemory[next] || 0;
+    void pollTasks(refreshToken);
+  }
+  $('pick-image').addEventListener('click', () => switchMedia('image'));
+  $('pick-video').addEventListener('click', () => switchMedia('video'));
+  $('pick-music').addEventListener('click', () => switchMedia('music'));
   $('mode').addEventListener('change', () => { updateComposer(); setNotice(''); });
+  for (const button of document.querySelectorAll('.duration-pick')) {
+    button.addEventListener('click', () => {
+      for (const other of document.querySelectorAll('.duration-pick')) {
+        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+      }
+      drafts.music.shortcut = button.dataset.duration;
+      refreshDurationHint();
+    });
+  }
+  $('custom-duration').addEventListener('input', refreshDurationHint);
   updateComposer();
 
   function updateUpload(kind) {
@@ -391,6 +524,10 @@
     const content = element('div', 'msg-content');
     content.append(element('span', 'mode-pill', labelFor(task)));
     content.append(element('p', 'prompt-text', task.prompt));
+    if (task.media_type === 'music') {
+      content.append(element('p', 'prompt-text', task.lyrics ? task.lyrics : '未填写歌词'));
+      content.append(element('p', 'attachment-note', `请求最大时长 ${formatSeconds(task.max_duration)}`));
+    }
     const previews = localAttachmentPreviews.get(task.task_id);
     if (previews && previews.length) {
       const list = element('div', 'prompt-previews');
@@ -412,6 +549,28 @@
     message.append(bubble, avatar);
     return {message, footer};
   }
+  function agentTitle(task) {
+    const done = task.status === 'succeeded';
+    const uncertain = task.status === 'needs_review';
+    if (task.media_type === 'music') {
+      if (done) return '音乐已完成';
+      if (uncertain) return '提交状态不确定';
+      if (task.status === 'failed') return '音乐未完成';
+      return '音乐任务';
+    }
+    if (done) return task.media_type === 'image' ? '图片生成完成' : '视频生成完成';
+    if (uncertain) return '提交状态不确定';
+    if (task.status === 'failed') return '生成未完成';
+    return task.media_type === 'image' ? '图片生成任务' : '视频生成任务';
+  }
+  function wireAudio(audio) {
+    audio.addEventListener('play', () => {
+      document.querySelectorAll('audio').forEach(other => {
+        if (other !== audio) other.pause();
+      });
+      if (Number.isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.05) audio.currentTime = 0;
+    });
+  }
   function chatAgent(task) {
     const message = element('article', 'message assistant');
     const avatar = element('span', 'avatar', '✳');
@@ -422,15 +581,8 @@
     const head = element('div', 'agent-heading');
     const done = task.status === 'succeeded';
     const uncertain = task.status === 'needs_review';
-    const title = done
-      ? (task.media_type === 'image' ? '图片生成完成' : '视频生成完成')
-      : uncertain
-        ? '提交状态不确定'
-        : task.status === 'failed'
-          ? '生成未完成'
-          : (task.media_type === 'image' ? '图片生成任务' : '视频生成任务');
-    head.append(element('span', 'agent-title', title));
-    head.append(element('span', `state ${task.status}`, STATE_NAME[task.status] || task.status));
+    head.append(element('span', 'agent-title', task.lookup_unavailable ? '暂时无法查询' : agentTitle(task)));
+    head.append(element('span', `state ${task.lookup_unavailable ? 'queued' : task.status}`, task.lookup_unavailable ? '暂时无法查询' : (STATE_NAME[task.status] || task.status)));
     content.append(head);
     let tick = null;
     const url = resultUrl(task);
@@ -448,7 +600,40 @@
       link.download = `studio_${task.task_id.slice(0, 8)}.png`;
       actions.append(link);
       content.append(actions);
-    } else if (done && url) {
+    } else if (done && url && task.media_type === 'music') {
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.preload = 'metadata';
+      audio.src = url;
+      audio.dataset.taskId = task.task_id;
+      wireAudio(audio);
+      const heard = element('p', 'heard-duration', '');
+      const problem = element('p', 'fail-text', '');
+      problem.hidden = true;
+      const reload = element('button', 'download', '重新加载文件');
+      reload.type = 'button';
+      reload.hidden = true;
+      reload.addEventListener('click', () => { void reloadMusicFile(task.task_id); });
+      audio.addEventListener('loadedmetadata', () => {
+        problem.hidden = true;
+        reload.hidden = true;
+        heard.textContent = Number.isFinite(audio.duration) ? `浏览器时长 ${formatClock(audio.duration)}` : '';
+      });
+      audio.addEventListener('error', () => {
+        if (!audio.getAttribute('src')) return;
+        problem.hidden = false;
+        problem.textContent = '音频暂时无法播放。可以重新加载文件，不会重新生成。';
+        reload.hidden = false;
+      });
+      content.append(audio, heard, problem, reload);
+      const actions = element('div', 'video-actions');
+      actions.append(element('small', '', `请求最大时长 ${formatSeconds(task.max_duration)}`));
+      const link = element('a', 'download', '↓ 下载 MP3');
+      link.href = `${url}?download=1`;
+      link.download = `studio_${task.task_id.slice(0, 8)}.mp3`;
+      actions.append(link);
+      content.append(actions);
+    } else if (done && url && task.media_type === 'video') {
       const frame = element('div', 'video-wrap');
       const video = element('video');
       video.controls = true;
@@ -468,8 +653,16 @@
       content.append(element('p', 'fail-text', `${errorMessage(task, '提交状态不确定。')}\n已停止查询，不会自动重新提交。\n任务 ${task.task_id}`));
     } else if (task.status === 'failed') {
       content.append(element('p', 'fail-text', `${errorMessage(task, '任务失败，请查看服务器日志。')}\n任务 ${task.task_id}`));
+    } else if (done && task.media_type === 'music') {
+      content.append(element('p', 'fail-text', `生成已成功，文件暂时不可用。\n任务 ${task.task_id}`));
+      const retry = element('button', 'download', '刷新文件状态');
+      retry.type = 'button';
+      retry.addEventListener('click', () => { void reloadMusicFile(task.task_id); });
+      content.append(retry);
     } else if (done) {
       content.append(element('p', 'fail-text', `结果文件暂时不可用。\n任务 ${task.task_id}`));
+    } else if (task.lookup_unavailable) {
+      content.append(element('p', 'fail-text', '暂时无法查询。不会重新提交。'));
     } else {
       const row = element('div', 'processing');
       const icon = task.status === 'queued' ? element('span', '', '◷') : element('span', 'spinner');
@@ -499,13 +692,19 @@
       prompt: record.prompt,
       size: record.size || '',
       duration: record.media_type === 'video' ? 5 : null,
+      lyrics: record.media_type === 'music' && typeof record.lyrics === 'string' ? record.lyrics : '',
+      max_duration: record.media_type === 'music' ? record.max_duration : null,
+      seed: record.media_type === 'music' && typeof record.seed === 'string' ? record.seed : null,
       created_at: record.created_at,
       resolution: ''
     };
   }
+  function taskView(task) {
+    return `${task.status}|${task.file_ready ? 1 : 0}|${task.seed || ''}|${task.lookup_unavailable ? 'x' : ''}`;
+  }
   async function remoteTask(record) {
     const cached = live.get(record.task_id);
-    if (cached && TERMINAL_STATUS.has(cached.status)) return cached;
+    if (cached && TERMINAL_STATUS.has(cached.status) && !cached.lookup_unavailable) return cached;
     const response = await fetch(`/api/tasks/${encodeURIComponent(record.media_type)}/${encodeURIComponent(record.task_id)}`, {cache:'no-store'});
     let body = {};
     try { body = await response.json(); } catch (_error) { body = {}; }
@@ -525,73 +724,114 @@
     merged.file_ready = Boolean(body.file_ready);
     merged.resolution = body.resolution || '';
     if (body.size && merged.media_type === 'image') merged.size = body.size;
+    if (merged.media_type === 'music' && typeof body.max_duration === 'number') merged.max_duration = body.max_duration;
+    if (merged.media_type === 'music' && typeof body.seed === 'string') {
+      merged.seed = body.seed;
+      const stored = histories.music.find(item => item.task_id === record.task_id);
+      if (stored && stored.seed !== body.seed) {
+        stored.seed = body.seed;
+        persistModality('music');
+      }
+    }
     live.set(record.task_id, merged);
     return merged;
   }
-  async function refreshTasks(forceBottom=false) {
-    if (refreshing) return;
-    refreshing = true;
-    try {
-      const tasks = [];
-      for (const record of history) {
-        try {
-          tasks.push(await remoteTask(record));
-        } catch (error) {
-          console.warn('读取任务失败', error);
-          const previous = live.get(record.task_id);
-          if (previous) {
-            tasks.push(previous);
-          } else {
-            const pending = displayRecord(record);
+  function upsertCard(task, kind) {
+    if (kind !== mediaType) return;
+    const view = taskView(task);
+    let entry = rendered.get(task.task_id);
+    if (!entry || entry.kind !== kind) {
+      const turn = element('div', 'turn');
+      turn.dataset.id = task.task_id;
+      const user = chatUser(task);
+      const agent = chatAgent(task);
+      turn.append(user.message, agent.message);
+      $('thread').append(turn);
+      entry = {turn, footer:user.footer, agent:agent.message, tick:agent.tick, view, kind};
+      rendered.set(task.task_id, entry);
+    } else if (entry.view !== view) {
+      const agent = chatAgent(task);
+      entry.agent.replaceWith(agent.message);
+      entry.agent = agent.message;
+      entry.tick = agent.tick;
+      entry.view = view;
+    }
+    updateWaiting(task, entry);
+  }
+  function paintCurrent(forceBottom) {
+    const kind = mediaType;
+    const tasks = histories[kind].map(record => {
+      const cached = live.get(record.task_id);
+      if (cached && cached.media_type === kind) return cached;
+      const pending = displayRecord(record);
+      pending.status = 'queued';
+      pending.file_ready = false;
+      return pending;
+    }).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    const thread = $('thread');
+    $('record-count').textContent = `最近 ${histories[kind].length} 条记录`;
+    $('intro').hidden = histories[kind].length > 0;
+    const ids = new Set(tasks.map(task => task.task_id));
+    for (const [id, entry] of [...rendered]) {
+      if (!ids.has(id) || entry.kind !== kind) {
+        entry.turn.remove();
+        rendered.delete(id);
+      }
+    }
+    for (const task of tasks) upsertCard(task, kind);
+    if (forceBottom) thread.scrollTop = thread.scrollHeight;
+  }
+  async function pollTasks(token) {
+    const jobs = [];
+    for (const kind of MODALITIES) {
+      for (const record of histories[kind]) jobs.push({kind, record});
+    }
+    let lookupFailed = false;
+    for (const job of jobs) {
+      if (token !== refreshToken) return;
+      try {
+        const task = await remoteTask(job.record);
+        if (token !== refreshToken) return;
+        if (mediaType === job.kind) upsertCard(task, job.kind);
+      } catch (error) {
+        console.warn('读取任务失败', error);
+        if (token !== refreshToken) return;
+        const previous = live.get(job.record.task_id);
+        if (mediaType === job.kind) {
+          lookupFailed = true;
+          if (previous) upsertCard(previous, job.kind);
+          else {
+            const pending = displayRecord(job.record);
             pending.status = 'queued';
             pending.file_ready = false;
-            pending.error = null;
-            tasks.push(pending);
+            pending.lookup_unavailable = true;
+            upsertCard(pending, job.kind);
           }
         }
       }
-      const thread = $('thread');
-      const shouldScroll = forceBottom || nearBottom(thread) || !initialized;
-      tasks.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-      $('record-count').textContent = `最近 ${history.length} 条记录`;
-      $('intro').hidden = history.length > 0;
-      const ids = new Set(tasks.map(task => task.task_id));
-      for (const [id, entry] of rendered) {
-        if (!ids.has(id)) {
-          entry.turn.remove();
-          rendered.delete(id);
-          for (const record of localAttachmentPreviews.get(id) || []) URL.revokeObjectURL(record.url);
-          localAttachmentPreviews.delete(id);
-        }
-      }
-      for (const task of tasks) {
-        let entry = rendered.get(task.task_id);
-        if (!entry) {
-          const turn = element('div', 'turn');
-          turn.dataset.id = task.task_id;
-          const user = chatUser(task);
-          const agent = chatAgent(task);
-          turn.append(user.message, agent.message);
-          thread.append(turn);
-          entry = {turn, footer:user.footer, agent:agent.message, tick:agent.tick, state:task.status};
-          rendered.set(task.task_id, entry);
-        } else if (entry.state !== task.status) {
-          const agent = chatAgent(task);
-          entry.agent.replaceWith(agent.message);
-          entry.agent = agent.message;
-          entry.tick = agent.tick;
-          entry.state = task.status;
-        }
-        updateWaiting(task, entry);
-      }
-      if (shouldScroll) thread.scrollTop = thread.scrollHeight;
-      initialized = true;
-    } catch (error) {
-      console.warn('读取任务失败', error);
-      $('record-count').textContent = '记录暂不可用';
-    } finally {
-      refreshing = false;
     }
+    if (token !== refreshToken) return;
+    if (lookupFailed) setNotice('暂时无法查询', true);
+    else if ($('notice').textContent === '暂时无法查询') setNotice('');
+  }
+  function startPoll(forceBottom) {
+    const token = ++refreshToken;
+    paintCurrent(forceBottom);
+    return pollTasks(token);
+  }
+  async function reloadMusicFile(taskId) {
+    live.delete(taskId);
+    const record = histories.music.find(item => item.task_id === taskId);
+    if (!record) return;
+    const entry = rendered.get(taskId);
+    if (entry) entry.view = '';
+    try {
+      await remoteTask(record);
+    } catch (_error) {
+      setNotice('暂时无法查询', true);
+      return;
+    }
+    if (mediaType === 'music') upsertCard(live.get(taskId), 'music');
   }
   function statusWord(value) {
     return {ok:'在线', unreachable:'不可达', misconfigured:'未配置', degraded:'异常'}[value] || '未知';
@@ -603,9 +843,10 @@
       const result = await reply.json();
       const image = result.providers && result.providers.image ? result.providers.image.status : '';
       const video = result.providers && result.providers.video ? result.providers.video.status : '';
+      const musicStatus = result.providers && result.providers.music ? result.providers.music.status : 'unreachable';
       const online = image === 'ok' && video === 'ok';
       $('health').className = `health ${online ? 'online' : 'offline'}`;
-      $('health-text').textContent = `图片${statusWord(image)} · 视频${statusWord(video)}`;
+      $('health-text').textContent = `图片${statusWord(image)} · 视频${statusWord(video)} · 音乐${statusWord(musicStatus)}`;
     } catch (_error) {
       $('health').className = 'health offline';
       $('health-text').textContent = '服务状态未知';
@@ -616,57 +857,121 @@
     if (body && typeof body.detail === 'string') return body.detail;
     return `HTTP ${response.status}`;
   }
+  function clearStoredDraft(kind) {
+    if (kind === 'image') drafts.image.prompt = '';
+    if (kind === 'video') {
+      drafts.video.prompt = '';
+      $('first').value = '';
+      $('last').value = '';
+      updateUpload('first');
+      updateUpload('last');
+    }
+    if (kind === 'music') {
+      drafts.music.prompt = '';
+      drafts.music.lyrics = '';
+      drafts.music.seed = '';
+      if (mediaType === 'music') {
+        $('lyrics').value = '';
+        $('seed').value = '';
+      }
+    }
+  }
   $('form').addEventListener('submit', async event => {
     event.preventDefault();
     if (sending) return;
-    const prompt = $('prompt').value.trim();
-    const image = mediaType === 'image';
-    const mode = image ? 't2i' : $('mode').value;
-    const first = !image && mode !== 't2v' ? $('first').files[0] : null;
-    const last = !image && mode === 'flf' ? $('last').files[0] : null;
-    if (!prompt) { setNotice('请先输入描述。', true); $('prompt').focus(); return; }
-    if (!image && mode !== 't2v' && !first) { setNotice('请先上传参考图或首帧图片。', true); return; }
-    if (!image && mode === 'flf' && !last) { setNotice('请上传末帧图片。', true); return; }
     sending = true;
     $('generate').disabled = true;
     $('generate').textContent = '正在提交…';
-    setNotice('正在提交任务……');
+    const snapshot = {
+      mediaType,
+      mode: mediaType === 'image' ? 't2i' : mediaType === 'music' ? 't2m' : $('mode').value,
+      prompt: $('prompt').value.trim(),
+      lyrics: mediaType === 'music' ? $('lyrics').value : '',
+      size: $('resolution').value,
+      custom: mediaType === 'music' ? $('custom-duration').value : '',
+      shortcut: mediaType === 'music' ? selectedShortcutValue() : '',
+      seedText: mediaType === 'music' ? $('seed').value : '',
+      first: mediaType === 'video' && $('mode').value !== 't2v' ? $('first').files[0] : null,
+      last: mediaType === 'video' && $('mode').value === 'flf' ? $('last').files[0] : null,
+      createdAt: new Date().toISOString()
+    };
     try {
-      let response;
-      if (image) {
-        response = await fetch('/api/generate/image', {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({prompt, size:$('resolution').value})
-        });
-      } else {
-        const data = new FormData();
-        data.append('mode', mode);
-        data.append('prompt', prompt);
-        if (first) data.append('first_frame', first);
-        if (last) data.append('last_frame', last);
-        response = await fetch('/api/generate/video', {method:'POST', body:data});
+      if (!snapshot.prompt) { setNotice('请先输入描述。', true); $('prompt').focus(); return; }
+      if (snapshot.mediaType === 'video' && snapshot.mode !== 't2v' && !snapshot.first) { setNotice('请先上传参考图或首帧图片。', true); return; }
+      if (snapshot.mediaType === 'video' && snapshot.mode === 'flf' && !snapshot.last) { setNotice('请上传末帧图片。', true); return; }
+      let maxDuration = null;
+      let seed = '';
+      if (snapshot.mediaType === 'music') {
+        if (snapshot.prompt.length > 4000) { setNotice('曲风描述长度必须在 1 到 4000 个字符之间。', true); return; }
+        if (snapshot.lyrics.length > 20000) { setNotice('歌词长度不能超过 20000 个字符。', true); return; }
+        const parsed = snapshot.custom.trim() ? parseDuration(snapshot.custom) : Number(snapshot.shortcut);
+        if (parsed == null || parsed.error || typeof parsed !== 'number') {
+          setNotice('最大时长必须在 0.04 到 360 秒之间。', true);
+          return;
+        }
+        maxDuration = parsed;
+        const canonical = canonicalSeed(snapshot.seedText);
+        if (canonical == null) { setNotice('种子必须是 0 到 18446744073709551615 的十进制数字。', true); return; }
+        seed = canonical;
+        if (maxDuration > 60 && !window.confirm('超过 60 秒的最大时长尚未真实验证，长任务可能超过 90 分钟上游超时。确认提交吗？')) return;
       }
-      const body = await response.json();
+      setNotice('正在提交任务……');
+      let response;
+      try {
+        if (snapshot.mediaType === 'image') {
+          response = await fetch('/api/generate/image', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({prompt:snapshot.prompt, size:snapshot.size})
+          });
+        } else if (snapshot.mediaType === 'music') {
+          const payload = {caption:snapshot.prompt, lyrics:snapshot.lyrics, max_duration:maxDuration};
+          if (seed) payload.seed = seed;
+          response = await fetch('/api/generate/music', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify(payload)
+          });
+        } else {
+          const data = new FormData();
+          data.append('mode', snapshot.mode);
+          data.append('prompt', snapshot.prompt);
+          if (snapshot.first) data.append('first_frame', snapshot.first);
+          if (snapshot.last) data.append('last_frame', snapshot.last);
+          response = await fetch('/api/generate/video', {method:'POST', body:data});
+        }
+      } catch (_error) {
+        setNotice('可能已经提交，请勿自动重试。', true);
+        return;
+      }
+      let body;
+      try { body = await response.json(); }
+      catch (_error) {
+        setNotice('可能已经提交，请勿自动重试。', true);
+        return;
+      }
       if (!response.ok) throw new Error(errorText(body, response));
       if (!body.task_id) throw new Error('任务提交成功，但没有获得任务编号');
       rememberTask({
         task_id: body.task_id,
-        media_type: image ? 'image' : 'video',
-        mode,
-        prompt,
-        size: image ? $('resolution').value : '',
-        duration: image ? null : 5,
-        created_at: new Date().toISOString()
+        media_type: snapshot.mediaType,
+        mode: snapshot.mode,
+        prompt: snapshot.prompt,
+        size: snapshot.mediaType === 'image' ? snapshot.size : '',
+        duration: snapshot.mediaType === 'video' ? 5 : null,
+        lyrics: snapshot.mediaType === 'music' ? snapshot.lyrics : '',
+        max_duration: snapshot.mediaType === 'music' ? maxDuration : null,
+        seed: snapshot.mediaType === 'music' ? (typeof body.seed === 'string' ? body.seed : (seed || null)) : null,
+        created_at: snapshot.createdAt
       });
       const photos = [];
-      if (first) photos.push({name: mode === 'flf' ? '首帧图' : '参考图', url: URL.createObjectURL(first)});
-      if (last) photos.push({name:'末帧图', url: URL.createObjectURL(last)});
+      if (snapshot.first) photos.push({name: snapshot.mode === 'flf' ? '首帧图' : '参考图', url: URL.createObjectURL(snapshot.first)});
+      if (snapshot.last) photos.push({name:'末帧图', url: URL.createObjectURL(snapshot.last)});
       if (photos.length) localAttachmentPreviews.set(body.task_id, photos);
-      $('prompt').value = '';
-      for (const kind of ['first', 'last']) { $(kind).value = ''; updateUpload(kind); }
+      clearStoredDraft(snapshot.mediaType);
+      if (mediaType === snapshot.mediaType) $('prompt').value = '';
       setNotice(`任务 ${body.task_id.slice(0, 8)} 已提交。`);
-      await refreshTasks(true);
+      await startPoll(true);
     } catch (error) {
       setNotice(`提交失败：${error.message}`, true);
     } finally {
@@ -675,16 +980,18 @@
       updateComposer();
     }
   });
-  $('prompt').addEventListener('keydown', event => {
+  function submitOnCommand(event) {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       $('form').requestSubmit();
     }
-  });
-  refreshTasks(true);
+  }
+  $('prompt').addEventListener('keydown', submitOnCommand);
+  $('lyrics').addEventListener('keydown', submitOnCommand);
+  void startPoll(true);
   refreshHealth();
-  setInterval(() => refreshTasks(), 5000);
+  setInterval(() => { void startPoll(false); }, 5000);
   setInterval(refreshHealth, 15000);
-  </script>
+</script>
 </body>
 </html>
