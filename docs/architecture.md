@@ -10,27 +10,29 @@ Studio :8088
   |
   +-- POST /api/generate/image
   +-- POST /api/generate/video
+  +-- POST /api/generate/music
   +-- GET  /api/tasks/{media_type}/{task_id}
   +-- GET  /api/tasks/{media_type}/{task_id}/file
   |
   v
 Inference API :8090
   |
-  +-- ComfyUI 图片 :8190
-  +-- ComfyUI 视频 :8189
+  +-- 图片推理
+  +-- 视频推理
+  +-- 音乐推理
 ```
 
-Studio 不请求 `:8189`、`:8190` 或旧的 `:8089`。
+Studio 不请求 `:8189`、`:8190`、`:8191` 或旧的 `:8089`。音乐也只经过 8090。
 
 ## 代码
 
 `app.py` 仍导出 `app`，由 `uvicorn app:app` 启动。
 
 - `studio/config.py`：读取 `INFERENCE_API_BASE_URL` 和 `INFERENCE_API_KEY`。
-- `studio/inference_client.py`：按 multimodal-inference-api 1.0.0 的源码路径创建和查询任务，并校验下载地址。
-- `studio/validation.py`：提示词、分辨率和参考图校验。
-- `studio/api/routes.py`：上表中的页面接口。
-- `index.html`：原有对话页面。任务索引放在 `localStorage`。
+- `studio/inference_client.py`：按 multimodal-inference-api 创建和查询图片、视频、音乐任务，并校验下载地址。
+- `studio/validation.py`：提示词、分辨率、参考图和音乐请求校验。
+- `studio/api/routes.py`：上表中的页面接口。音乐文件在这里做单段 Range 切片。
+- `index.html`：原有对话页面，音乐模式增加试听区。任务索引放在 `localStorage`。
 
 没有任务数据库，也没有后台 worker。一次页面提交只向 8090 发一次创建请求。`needs_review` 后页面停止轮询，不会自动再创建。
 
@@ -50,6 +52,8 @@ Studio 不请求 `:8189`、`:8190` 或旧的 `:8089`。
 
 ## 下载
 
-图片成功响应里的 `assets[].url` 是相对路径。视频成功响应里的 `task.content.url` 是绝对路径，104 上可能写成 `192.168.10.104:8090`。Studio 核对路径、端口和签名参数后，改用 `INFERENCE_API_BASE_URL` 取文件，并保留原始查询字符串。签名不覆盖 Host。
+图片成功响应里的 `assets[].url` 是相对路径。视频成功响应里的 `task.content.url` 是绝对路径，104 上可能写成 `192.168.10.104:8090`。音乐文件也使用 `/v1/files/{asset_id}` 相对路径，但 Studio 不接受音乐绝对地址。视频仍允许同端口绝对地址并改写主机。Studio 核对路径和签名参数后，改用 `INFERENCE_API_BASE_URL` 取文件，并保留原始查询字符串。签名不覆盖 Host。
+
+音乐代理可以响应浏览器的单个 `Range`。切片使用已经下载并校验过的字节，上游本身不收到 Range。因此每次范围请求都可能重新读取整段 MP3。图片和视频代理仍返回完整内容。
 
 这个请求禁止自动重定向。不匹配的端口、路径或其他来源会被拒绝，不会由 Studio 发出。浏览器只访问 Studio 的 `/file` 代理，每次下载都会先向 8090 取一次新的签名地址。生成文件不写入 Studio 的 `outputs/`。

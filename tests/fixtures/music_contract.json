@@ -1,0 +1,117 @@
+{
+  "note": "Synthetic fixtures only. Not a real task, secret, signature or playable MP3. Python parse preserves uint64; browser must receive decimal string. Do not parse upstream fixture in JavaScript then forward its seed.",
+  "studio_request": {
+    "caption": "Japanese city pop, warm analog synths",
+    "lyrics": "[Verse]\nNeon lights across the sky",
+    "max_duration": 15.0,
+    "seed": "18446744073709551615"
+  },
+  "upstream_request": {
+    "model": "MiniMax-Music3",
+    "caption": "Japanese city pop, warm analog synths",
+    "lyrics": "[Verse]\nNeon lights across the sky",
+    "max_duration": 15.0,
+    "seed": 18446744073709551615
+  },
+  "upstream_create_202": {
+    "task_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "MiniMax-Music3",
+    "status": "queued",
+    "max_duration": 15.0,
+    "seed": 18446744073709551615
+  },
+  "upstream_query_running": {
+    "task_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "MiniMax-Music3",
+    "status": "running",
+    "max_duration": 15.0,
+    "seed": 18446744073709551615,
+    "assets": []
+  },
+  "upstream_query_succeeded": {
+    "task_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "MiniMax-Music3",
+    "status": "succeeded",
+    "max_duration": 15.0,
+    "seed": 18446744073709551615,
+    "assets": [
+      {
+        "asset_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "filename": "synthetic.mp3",
+        "mime_type": "audio/mpeg",
+        "url": "/v1/files/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb?expires=1893456000&signature=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "sha256": "5335d78c2bd291c92ce5c47f171a98e843d0e0c2c7e0719092bfe07e1f0fd373",
+        "size_bytes": 44
+      }
+    ]
+  },
+  "upstream_query_failed": {
+    "task_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "MiniMax-Music3",
+    "status": "failed",
+    "max_duration": 15.0,
+    "seed": 18446744073709551615,
+    "assets": [],
+    "error": {
+      "code": "PROVIDER_TIMEOUT",
+      "message": "Synthetic failure"
+    }
+  },
+  "upstream_query_needs_review": {
+    "task_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "model": "MiniMax-Music3",
+    "status": "needs_review",
+    "max_duration": 15.0,
+    "seed": 18446744073709551615,
+    "assets": [],
+    "attention_required": true,
+    "error": {
+      "code": "SUBMISSION_UNCERTAIN",
+      "message": "Synthetic uncertain outcome"
+    }
+  },
+  "studio_query_succeeded": {
+    "task_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "media_type": "music",
+    "status": "succeeded",
+    "attention_required": false,
+    "error": null,
+    "file_ready": true,
+    "max_duration": 15.0,
+    "seed": "18446744073709551615"
+  },
+  "synthetic_audio_bytes_hex": "4944332073796e74686574696320746573742062797465733b204e4f5420706c617961626c6520617564696f",
+  "upstream_health": {
+    "service": "multimodal-inference-api",
+    "status": "ok",
+    "providers": {
+      "image": {
+        "provider": "comfyui_h3_image",
+        "status": "ok",
+        "reachable": true,
+        "workflows": {
+          "t2i_1mp": true,
+          "t2i_4mp": true
+        }
+      },
+      "video": {
+        "provider": "comfyui_h3_video",
+        "status": "ok",
+        "reachable": true,
+        "workflows": {
+          "t2v": true,
+          "i2v": true,
+          "flf": true
+        }
+      },
+      "music": {
+        "provider": "comfyui_minimax_music3",
+        "status": "ok",
+        "reachable": true,
+        "workflows": {
+          "t2m": true
+        }
+      }
+    }
+  }
+}

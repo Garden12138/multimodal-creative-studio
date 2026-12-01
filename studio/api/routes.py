@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from fastapi import File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from studio.errors import StudioError
-from studio.validation import parse_image_request, parse_video_request
+from studio.validation import parse_image_request, parse_music_request, parse_video_request
+
+_MUSIC_RANGE = re.compile(r"^bytes=(\d*)-(\d*)$", re.IGNORECASE)
 
 INDEX_PATH = Path(__file__).resolve().parents[2] / "index.html"
 
@@ -64,6 +67,30 @@ def register_routes(app) -> None:
             "duration": 5,
         }
 
+    @app.post("/api/generate/music", status_code=202)
+    async def generate_music(request: Request):
+        if "application/json" not in request.headers.get("content-type", "").lower():
+            raise StudioError("UNSUPPORTED_MEDIA", "音乐请求必须是 JSON。", 415)
+        try:
+            body = await request.json()
+        except Exception as exc:
+            raise StudioError("BAD_JSON", "请求 JSON 无法解析。", 400) from exc
+        parsed = parse_music_request(body)
+        created = request.app.state.client.create_music(
+            parsed["caption"],
+            parsed["lyrics"],
+            parsed["max_duration"],
+            parsed.get("seed"),
+        )
+        return {
+            "task_id": created["task_id"],
+            "media_type": "music",
+            "mode": "t2m",
+            "status": created["status"],
+            "max_duration": created["max_duration"],
+            "seed": created["seed"],
+        }
+
     @app.get("/api/tasks/{media_type}/{task_id}")
     def get_task(media_type: str, task_id: str, request: Request):
         _known_media(media_type)
@@ -77,15 +104,24 @@ def register_routes(app) -> None:
         _known_media(media_type)
         mime, content, filename = request.app.state.client.read_file(media_type, task_id)
         disposition = "attachment" if download == "1" else "inline"
-        return Response(
-            content=content,
-            media_type=mime,
-            headers={
-                "Content-Disposition": f'{disposition}; filename="{filename}"',
-                "Cache-Control": "private, no-store",
-                "X-Content-Type-Options": "nosniff",
-            },
-        )
+        headers = {
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        }
+        if media_type != "music":
+            return Response(content=content, media_type=mime, headers=headers)
+        headers["Accept-Ranges"] = "bytes"
+        range_header = request.headers.get("range")
+        if not range_header:
+            return Response(content=content, media_type=mime, headers=headers)
+        sliced = _music_byte_range(content, range_header)
+        if sliced is None:
+            headers["Content-Range"] = f"bytes */{len(content)}"
+            return Response(content=b"", status_code=416, media_type=mime, headers=headers)
+        start, end, chunk = sliced
+        headers["Content-Range"] = f"bytes {start}-{end}/{len(content)}"
+        return Response(content=chunk, status_code=206, media_type=mime, headers=headers)
 
 
 def install_exception_handlers(app) -> None:
@@ -135,8 +171,38 @@ async def _read_upload(upload: UploadFile | None, limit: int) -> tuple[str, byte
 
 
 def _known_media(media_type: str) -> None:
-    if media_type not in {"image", "video"}:
+    if media_type not in {"image", "video", "music"}:
         raise StudioError("NOT_FOUND", "任务不存在。", 404)
+
+
+def _music_byte_range(content: bytes, header: str) -> tuple[int, int, bytes] | None:
+    total = len(content)
+    if "," in header or total <= 0:
+        return None
+    match = _MUSIC_RANGE.fullmatch(header.strip())
+    if match is None:
+        return None
+    start_text, end_text = match.group(1), match.group(2)
+    if start_text == "" and end_text == "":
+        return None
+    if start_text == "":
+        suffix = int(end_text)
+        if suffix <= 0:
+            return None
+        if suffix >= total:
+            start, end = 0, total - 1
+        else:
+            start, end = total - suffix, total - 1
+    else:
+        start = int(start_text)
+        end = total - 1 if end_text == "" else int(end_text)
+        if start >= total:
+            return None
+        if end >= total:
+            end = total - 1
+        if start > end:
+            return None
+    return start, end, content[start : end + 1]
 
 
 def _log(exc: Exception) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import math
 
 from PIL import Image, UnidentifiedImageError
 
@@ -8,8 +9,27 @@ from studio.errors import StudioError
 
 IMAGE_SIZES = {"1024x1024", "2048x2048"}
 VIDEO_MODES = {"t2v", "i2v", "flf"}
+CAPTION_LIMIT = 4000
+LYRICS_LIMIT = 20000
+SEED_MAX = 18446744073709551615
 MIME_BY_FORMAT = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 ROLE_LABEL = {"reference": "参考图片", "first": "首帧图片", "last": "末帧图片"}
+
+
+def parse_music_request(body: object) -> dict:
+    if not isinstance(body, dict):
+        raise StudioError("BAD_JSON", "请求 JSON 必须是对象。", 400)
+    unknown = set(body) - {"caption", "lyrics", "max_duration", "seed"}
+    if unknown:
+        raise StudioError("INPUT_INVALID", "请求包含不支持的字段。", 422)
+    parsed = {
+        "caption": _caption(body.get("caption")),
+        "lyrics": _lyrics(body.get("lyrics", "")),
+        "max_duration": _max_duration(body.get("max_duration")),
+    }
+    if "seed" in body:
+        parsed["seed"] = _seed(body.get("seed"))
+    return parsed
 
 
 def parse_image_request(body: object) -> tuple[str, str]:
@@ -81,6 +101,47 @@ def inspect_image(content_type: str, raw: bytes, role: str, limit: int) -> tuple
     if declared and declared != mime:
         raise StudioError("INPUT_INVALID", f"{label}的格式和文件内容不一致。", 422)
     return mime, raw
+
+
+def _caption(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise StudioError("INPUT_INVALID", "曲风描述不能为空。", 422)
+    text = value.strip()
+    if len(text) > CAPTION_LIMIT:
+        raise StudioError("INPUT_INVALID", f"曲风描述长度必须在 1 到 {CAPTION_LIMIT} 个字符之间。", 422)
+    return text
+
+
+def _lyrics(value: object) -> str:
+    if not isinstance(value, str):
+        raise StudioError("INPUT_INVALID", "歌词必须是字符串。", 422)
+    if len(value) > LYRICS_LIMIT:
+        raise StudioError("INPUT_INVALID", f"歌词长度不能超过 {LYRICS_LIMIT} 个字符。", 422)
+    return value
+
+
+def _max_duration(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise StudioError("INPUT_INVALID", "最大时长必须在 0.04 到 360 秒之间。", 422)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise StudioError("INPUT_INVALID", "最大时长必须在 0.04 到 360 秒之间。", 422) from exc
+    if not math.isfinite(number) or number < 0.04 or number > 360:
+        raise StudioError("INPUT_INVALID", "最大时长必须在 0.04 到 360 秒之间。", 422)
+    return number
+
+
+def _seed(value: object) -> str:
+    if not isinstance(value, str) or not value.isascii() or not value.isdigit():
+        raise StudioError("INPUT_INVALID", "种子必须是 0 到 18446744073709551615 的十进制数字。", 422)
+    try:
+        number = int(value, 10)
+    except ValueError as exc:
+        raise StudioError("INPUT_INVALID", "种子必须是 0 到 18446744073709551615 的十进制数字。", 422) from exc
+    if number < 0 or number > SEED_MAX:
+        raise StudioError("INPUT_INVALID", "种子必须是 0 到 18446744073709551615 的十进制数字。", 422)
+    return str(number)
 
 
 def _prompt(value: object, limit: int) -> str:

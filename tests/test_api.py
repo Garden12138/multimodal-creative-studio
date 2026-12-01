@@ -244,7 +244,11 @@ class ApiTests(unittest.TestCase):
             {
                 "web": "ok",
                 "inference": "degraded",
-                "providers": {"image": {"status": "ok"}, "video": {"status": "degraded"}},
+                "providers": {
+                    "image": {"status": "ok"},
+                    "video": {"status": "degraded"},
+                    "music": {"status": "unreachable"},
+                },
             },
         )
         self.assertNotIn("8190", response.text)
