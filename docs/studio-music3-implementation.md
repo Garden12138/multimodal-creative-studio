@@ -1,8 +1,10 @@
 # Studio Music3 实现记录
 
-结论：`READY_FOR_104_ACCEPTANCE`
+后续结论以 `docs/reports/studio-v3-final-acceptance-2026-12-01.md` 为准。本文保留实现当时的记录和当时的测试数字。
 
-这是本地实现和 mock 验收记录。104 页面验收、真实 GPU 生成和人工试听都还没有做，不能把它们写成通过。
+结论：`READY_FOR_104_ACCEPTANCE`（实现当时）
+
+这是本地实现和 mock 验收记录。下文里「104 页面验收、真实 GPU 生成和人工试听都还没有做」描述的是写这份实现记录时的状态，不代表最终验收结论。
 
 ## 使用反馈修复
 

@@ -211,7 +211,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8089/v2/health
 
 ## Music3 升级
 
-这一节是操作手册。写文档时还没有在 104 上部署或验收音乐页面。先 review、提交并推送 `feature/music3-integration`，再用实际 SHA 操作。不要在未核对 SHA 时猜测提交。
+这一节是操作手册。2026-12-01 的 104 页面验收已经完成，证据在 `docs/reports/studio-v3-final-acceptance-2026-12-01.md`。升级时先核对实际 SHA，再执行下面的命令。不要在未核对 SHA 时猜测提交。
 
 Studio 仍用 Conda 环境 `h3-video-studio`，不要改用 Inference API 的环境或仓库旧 `.venv`。不新增音乐密钥、端口或 GPU 参数。只重启 8088。8090、8189、8190 保持运行，8089 不要恢复。
 
