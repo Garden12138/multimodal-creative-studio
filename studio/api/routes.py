@@ -12,12 +12,21 @@ from studio.validation import parse_image_request, parse_music_request, parse_vi
 _MUSIC_RANGE = re.compile(r"^bytes=(\d*)-(\d*)$", re.IGNORECASE)
 
 INDEX_PATH = Path(__file__).resolve().parents[2] / "index.html"
+HISTORY_STORE_PATH = Path(__file__).resolve().parents[1] / "history_store.js"
 
 
 def register_routes(app) -> None:
     @app.get("/", response_class=HTMLResponse)
     def index():
         return INDEX_PATH.read_text(encoding="utf-8")
+
+    @app.get("/assets/history-store.js")
+    def history_store_script():
+        return Response(
+            HISTORY_STORE_PATH.read_text(encoding="utf-8"),
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/health")
     def health(request: Request):

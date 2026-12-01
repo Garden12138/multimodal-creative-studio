@@ -41,6 +41,6 @@ python -m unittest discover -s tests -t .
 
 浏览器打开 `http://127.0.0.1:8088`。104 上是 `http://192.168.10.104:8088`。
 
-历史记录保存在浏览器 `localStorage`，键名 `studio.v2.history`。刷新后用任务编号向 8090 查询真实状态。旧的 Studio SQLite 不迁移。旧的图片和视频记录继续留在同一个键里。
+图片、视频、音乐各自保存浏览器历史，键名分别是 `studio.v3.history.image`、`studio.v3.history.video`、`studio.v3.history.music`。旧的 `studio.v2.history` 会在打开页面时拆开，原键保留。刷新后用任务编号向 8090 查询真实状态。旧的 Studio SQLite 不迁移。
 
 接入细节见 `docs/inference-api-integration.md`，音乐契约见 `spec/05-music3-integration.md`，104 操作见 `docs/deployment-104.md`。

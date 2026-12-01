@@ -35,7 +35,7 @@ Studio 后端使用 `Authorization: Bearer <INFERENCE_API_KEY>`。浏览器不�
 
 ## 历史
 
-`localStorage` 键 `studio.v2.history` 保存任务索引和创作输入。图片和视频记录仍是 `task_id`、`media_type`、`mode`、`prompt`、`size`、`duration`、`created_at`。音乐记录另外保存 `lyrics`、`max_duration` 和字符串 `seed`。不保存状态、签名 URL 或 API Key。旧记录不迁移。重新打开页面后，逐条查询 8090。8090 没有任务列表接口，因此不做服务端历史，也不迁移旧 SQLite。
+浏览器历史按模态分开：`studio.v3.history.image`、`studio.v3.history.video`、`studio.v3.history.music`。每条记录仍只保存任务索引和创作输入，不保存状态、签名 URL 或 API Key。旧键 `studio.v2.history` 会在页面里拆分到这三个键，原键保留。重新打开页面后，用各自的 `task_id` 查询 8090。8090 没有任务列表接口，因此不做服务端历史，也不迁移旧 SQLite。
 
 ## 已删除
 

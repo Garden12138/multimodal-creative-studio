@@ -37,13 +37,8 @@
     .record-count { font-size:12px; border:1px solid var(--line); padding:8px 11px; border-radius:10px; color:#c2c6cd; white-space:nowrap; }
     .shell { flex:1; min-height:0; width:min(1160px,calc(100% - 52px)); margin:0 auto; display:flex; flex-direction:column; }
     .conversation { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
-    .stage { display:none; min-width:0; }
-    .stage-card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; min-height:240px; }
-    .stage-kicker { margin:0; color:var(--accent); font-size:12px; letter-spacing:.02em; }
-    .stage-title { margin:0; font-size:16px; font-weight:680; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
-    .stage-meta, .heard-duration { margin:0; color:var(--sub); font-size:12px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
-    .stage-card audio, .player-mount audio { width:100%; margin-top:4px; }
-    .stage-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .heard-duration { margin:8px 0 0; color:var(--sub); font-size:12px; line-height:1.6; }
+    .msg-content audio { display:block; width:100%; margin-top:8px; }
     .lyrics-panel, .music-settings { margin:0 0 10px; min-width:0; }
     .lyrics-panel summary, #seed-panel summary { cursor:pointer; color:var(--sub); font-size:12px; margin-bottom:8px; }
     #lyrics { display:block; width:100%; min-height:88px; max-height:180px; resize:vertical; background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:12px; padding:10px 12px; }
@@ -53,7 +48,6 @@
     .custom-duration input, #seed { background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:9px; padding:8px 10px; min-width:0; width:9.5rem; }
     #seed { width:min(100%, 280px); }
     button.download { background:transparent; font:inherit; }
-    .player-slot:empty { display:none; }
     .thread { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:30px 10px 24px; scrollbar-width:thin; scrollbar-color:#343841 transparent; }
     .intro { display:grid; place-items:center; text-align:center; min-height:100%; padding:26px 12px 55px; }
     .intro-symbol { font-size:46px; line-height:1; display:block; margin-bottom:22px; }
@@ -144,14 +138,6 @@
     .notice:empty { display:none; }
     .notice.error { color:var(--bad); }
     .footer-note { flex:none; text-align:center; font-size:10px; color:#6f757e; padding:0 8px 9px; }
-    @media (min-width:1000px) {
-      body.mode-music .header, body.mode-music .shell { width:min(1280px, calc(100% - 48px)); }
-      body.mode-music .shell { display:grid; grid-template-columns:minmax(280px,380px) minmax(0,1fr); grid-template-rows:minmax(0,1fr); column-gap:22px; align-items:stretch; }
-      body.mode-music .stage, body.mode-music .conversation, body.mode-music .thread { min-height:0; }
-      body.mode-music .stage { display:flex; flex-direction:column; padding:22px 0 12px; overflow:auto; }
-      body.mode-music .stage-card { position:sticky; top:0; }
-    }
-    @media (max-width:999px) { .stage { display:none !important; } }
     @media (max-width:700px) {
       .header,.shell { width:calc(100% - 28px); }
       .header { padding:16px 0 14px; flex-wrap:wrap; align-items:flex-start; }
@@ -160,7 +146,6 @@
       h1 { font-size:17px; }
       .logo { font-size:24px; width:29px; }
       .subtitle { font-size:10px; }
-      .health { max-width:42vw; }
       .record-count { padding:7px 9px; font-size:11px; }
       .thread { padding:20px 0 14px; }
       .message { gap:7px; }
@@ -193,24 +178,9 @@
       </div>
     </header>
     <main class="shell">
-      <aside class="stage" id="stage" aria-label="音乐试听">
-        <div class="stage-card">
-          <p class="stage-kicker">♪ 音乐试听</p>
-          <p class="stage-title" id="stage-title">还没有可试听的音乐</p>
-          <p class="prompt-text" id="stage-caption"></p>
-          <p class="stage-meta" id="stage-meta"></p>
-          <p class="setting-quiet" id="stage-empty">选择一条音乐结果后在这里试听。播放出错可以重新加载，不会重新生成。</p>
-          <p class="fail-text" id="stage-file" hidden></p>
-          <div id="stage-player"></div>
-          <div class="stage-actions">
-            <a class="download" id="stage-download" hidden>↓ 下载 MP3</a>
-            <button type="button" class="download" id="stage-reload" hidden>刷新文件状态</button>
-          </div>
-        </div>
-      </aside>
       <div class="conversation">
       <section class="thread" id="thread" aria-label="生成对话记录" aria-live="off">
-        <div class="intro" id="intro"><div><span class="intro-symbol">✳</span><h2>把想象变成画面</h2><p>选择图片、视频或音乐，描述想要的内容。<br>图片支持 1024×1024 与 2048×2048；视频支持文生、图生和首末帧。<br>音乐填写曲风，歌词可以留空。</p><small>图片、视频与音乐分别排队 · 刷新后保留历史</small></div></div>
+        <div class="intro" id="intro"><div><span class="intro-symbol">✳</span><h2 id="intro-title">把想象变成画面</h2><p id="intro-copy">选择图片、视频或音乐，描述想要的内容。<br>图片支持 1024×1024 与 2048×2048；视频支持文生、图生和首末帧。<br>音乐填写曲风，歌词可以留空。</p><small id="intro-note">三种创作分别保留历史 · 刷新后继续查询</small></div></div>
       </section>
       <section class="composer-wrap" id="composer-label" aria-label="创建视频">
         <div class="composer"><form id="form">
@@ -280,6 +250,7 @@
     </main>
     <footer class="footer-note">公司内网 · 图片、视频与音乐由本地推理服务生成</footer>
   </div>
+  <script src="/assets/history-store.js"></script>
   <script>
   'use strict';
   const $ = id => document.getElementById(id);
@@ -287,35 +258,22 @@
   const MEDIA_NAME = {image:'图片', video:'视频', music:'音乐'};
   const STATE_NAME = {queued:'排队中', running:'生成中', succeeded:'已完成', failed:'失败', needs_review:'提交状态不确定'};
   const TERMINAL_STATUS = new Set(['succeeded', 'failed', 'needs_review']);
-  const STORAGE_KEY = 'studio.v2.history';
+  const MODALITIES = ['image', 'video', 'music'];
   let mediaType = 'video';
   let sending = false;
-  let initialized = false;
-  let refreshing = false;
-  let pinnedMusicId = '';
-  let latestTasks = [];
+  let refreshToken = 0;
   const rendered = new Map();
   const live = new Map();
   const uploadPreviews = {first:null, last:null};
   const localAttachmentPreviews = new Map();
+  const scrollMemory = {image:0, video:0, music:0};
   const drafts = {
     image: {prompt:'', resolution:'1024x1024'},
     video: {prompt:'', mode:'t2v'},
     music: {prompt:'', lyrics:'', shortcut:'15', custom:'', seed:''}
   };
-  const playerMount = element('div', 'player-mount');
-  const audio = document.createElement('audio');
-  audio.controls = true;
-  audio.preload = 'metadata';
-  audio.setAttribute('aria-label', '音乐播放器');
-  const heard = element('p', 'heard-duration', '');
-  const problem = element('p', 'fail-text', '');
-  problem.hidden = true;
-  const reloadFile = element('button', 'download', '重新加载文件');
-  reloadFile.type = 'button';
-  reloadFile.hidden = true;
-  playerMount.append(audio, heard, problem, reloadFile);
-  let history = loadHistory();
+  const loaded = StudioHistory.migrateStoredHistories(localStorage);
+  const histories = loaded.histories || {image:[], video:[], music:[]};
 
   function element(tag, cls, text) {
     const node = document.createElement(tag);
@@ -350,62 +308,15 @@
   function labelFor(task) {
     return `${MEDIA_NAME[task.media_type] || task.media_type} · ${MODE_NAME[task.mode] || task.mode}`;
   }
-  function persistedHistory(records) {
-    return records.slice(-30).map(item => {
-      const stored = {
-        task_id: item.task_id,
-        media_type: item.media_type,
-        mode: item.mode,
-        prompt: item.prompt,
-        size: item.media_type === 'image' ? item.size : '',
-        duration: item.media_type === 'video' ? 5 : null,
-        created_at: item.created_at
-      };
-      if (item.media_type === 'music') {
-        stored.lyrics = typeof item.lyrics === 'string' ? item.lyrics : '';
-        stored.max_duration = item.max_duration;
-        stored.seed = typeof item.seed === 'string' ? item.seed : null;
-      }
-      return stored;
-    });
-  }
-  function loadHistory() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-      if (!Array.isArray(parsed)) return [];
-      return parsed.filter(validRecord).map(item => ({
-        task_id: item.task_id,
-        media_type: item.media_type,
-        mode: item.mode,
-        prompt: item.prompt,
-        size: item.media_type === 'image' && typeof item.size === 'string' ? item.size : '',
-        duration: item.media_type === 'video' ? 5 : null,
-        lyrics: item.media_type === 'music' && typeof item.lyrics === 'string' ? item.lyrics : '',
-        max_duration: item.media_type === 'music' ? item.max_duration : null,
-        seed: item.media_type === 'music' && typeof item.seed === 'string' ? item.seed : null,
-        created_at: item.created_at
-      })).slice(-30);
-    } catch (_error) {
-      return [];
-    }
-  }
-  function validRecord(item) {
-    if (!item || typeof item.task_id !== 'string' || !/^[0-9a-f]{32}$/.test(item.task_id)) return false;
-    if (typeof item.mode !== 'string' || typeof item.prompt !== 'string' || typeof item.created_at !== 'string') return false;
-    if (item.media_type === 'image' || item.media_type === 'video') return true;
-    if (item.media_type !== 'music' || item.mode !== 't2m') return false;
-    if (item.lyrics != null && typeof item.lyrics !== 'string') return false;
-    if (item.seed != null && typeof item.seed !== 'string') return false;
-    return typeof item.max_duration === 'number' && Number.isFinite(item.max_duration);
-  }
-  function persistHistory() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedHistory(history)));
+  function persistModality(kind) {
+    localStorage.setItem(StudioHistory.HISTORY_KEYS[kind], JSON.stringify(StudioHistory.persistedHistory(histories[kind])));
   }
   function rememberTask(record) {
-    history = history.filter(item => item.task_id !== record.task_id);
-    history.push(record);
-    if (history.length > 30) history = history.slice(history.length - 30);
-    persistHistory();
+    const kind = record.media_type;
+    const list = histories[kind].filter(item => item.task_id !== record.task_id);
+    list.push(record);
+    histories[kind] = list.slice(-30);
+    persistModality(kind);
   }
   function canonicalSeed(raw) {
     const text = String(raw == null ? '' : raw).trim();
@@ -481,11 +392,19 @@
     const value = currentDuration();
     hint.hidden = !(typeof value === 'number' && value > 60);
   }
+  function updateIntro() {
+    const copy = {
+      image: ['把想象变成画面', '描述画面、风格、光线和构图。支持 1024×1024 与 2048×2048。'],
+      video: ['把想象变成画面', '描述画面、动作、镜头与声音。支持文生、图生和首末帧。'],
+      music: ['把曲风变成音乐', '描述曲风、节奏、乐器、氛围和人声。歌词可以留空。']
+    };
+    $('intro-title').textContent = copy[mediaType][0];
+    $('intro-copy').textContent = copy[mediaType][1];
+  }
   function updateComposer() {
     const image = mediaType === 'image';
     const music = mediaType === 'music';
     const video = mediaType === 'video';
-    document.body.classList.toggle('mode-music', music);
     $('pick-image').setAttribute('aria-pressed', image ? 'true' : 'false');
     $('pick-video').setAttribute('aria-pressed', video ? 'true' : 'false');
     $('pick-music').setAttribute('aria-pressed', music ? 'true' : 'false');
@@ -511,16 +430,24 @@
             : '描述首帧到末帧之间的运动过程、镜头和声音……';
     if (!$('generate').disabled) $('generate').textContent = image ? '✳ 生成图片 ↗' : music ? '✳ 生成音乐 ↗' : '✳ 生成视频 ↗';
     $('composer-label').setAttribute('aria-label', image ? '创建图片' : music ? '创建音乐' : '创建视频');
+    updateIntro();
     refreshDurationHint();
   }
+  function selectedShortcutValue() { return selectedShortcut(); }
   function switchMedia(next) {
     if (next === mediaType) return;
     readDraftFromForm();
+    scrollMemory[mediaType] = $('thread').scrollTop;
     mediaType = next;
+    refreshToken += 1;
     applyDraft();
     updateComposer();
     setNotice('');
-    placeMusicPlayer();
+    for (const entry of rendered.values()) entry.turn.remove();
+    rendered.clear();
+    paintCurrent(false);
+    $('thread').scrollTop = scrollMemory[next] || 0;
+    void pollTasks(refreshToken);
   }
   $('pick-image').addEventListener('click', () => switchMedia('image'));
   $('pick-video').addEventListener('click', () => switchMedia('video'));
@@ -636,6 +563,14 @@
     if (task.status === 'failed') return '生成未完成';
     return task.media_type === 'image' ? '图片生成任务' : '视频生成任务';
   }
+  function wireAudio(audio) {
+    audio.addEventListener('play', () => {
+      document.querySelectorAll('audio').forEach(other => {
+        if (other !== audio) other.pause();
+      });
+      if (Number.isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.05) audio.currentTime = 0;
+    });
+  }
   function chatAgent(task) {
     const message = element('article', 'message assistant');
     const avatar = element('span', 'avatar', '✳');
@@ -666,18 +601,38 @@
       actions.append(link);
       content.append(actions);
     } else if (done && url && task.media_type === 'music') {
-      const slot = element('div', 'player-slot');
-      slot.dataset.playerFor = task.task_id;
-      const pick = element('button', 'download', '试听');
-      pick.type = 'button';
-      pick.addEventListener('click', () => chooseMusic(task.task_id));
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.preload = 'metadata';
+      audio.src = url;
+      audio.dataset.taskId = task.task_id;
+      wireAudio(audio);
+      const heard = element('p', 'heard-duration', '');
+      const problem = element('p', 'fail-text', '');
+      problem.hidden = true;
+      const reload = element('button', 'download', '重新加载文件');
+      reload.type = 'button';
+      reload.hidden = true;
+      reload.addEventListener('click', () => { void reloadMusicFile(task.task_id); });
+      audio.addEventListener('loadedmetadata', () => {
+        problem.hidden = true;
+        reload.hidden = true;
+        heard.textContent = Number.isFinite(audio.duration) ? `浏览器时长 ${formatClock(audio.duration)}` : '';
+      });
+      audio.addEventListener('error', () => {
+        if (!audio.getAttribute('src')) return;
+        problem.hidden = false;
+        problem.textContent = '音频暂时无法播放。可以重新加载文件，不会重新生成。';
+        reload.hidden = false;
+      });
+      content.append(audio, heard, problem, reload);
+      const actions = element('div', 'video-actions');
+      actions.append(element('small', '', `请求最大时长 ${formatSeconds(task.max_duration)}`));
       const link = element('a', 'download', '↓ 下载 MP3');
       link.href = `${url}?download=1`;
       link.download = `studio_${task.task_id.slice(0, 8)}.mp3`;
-      const actions = element('div', 'video-actions');
-      actions.append(element('small', '', `请求最大时长 ${formatSeconds(task.max_duration)}`));
-      actions.append(pick, link);
-      content.append(slot, actions);
+      actions.append(link);
+      content.append(actions);
     } else if (done && url && task.media_type === 'video') {
       const frame = element('div', 'video-wrap');
       const video = element('video');
@@ -744,6 +699,9 @@
       resolution: ''
     };
   }
+  function taskView(task) {
+    return `${task.status}|${task.file_ready ? 1 : 0}|${task.seed || ''}|${task.lookup_unavailable ? 'x' : ''}`;
+  }
   async function remoteTask(record) {
     const cached = live.get(record.task_id);
     if (cached && TERMINAL_STATUS.has(cached.status) && !cached.lookup_unavailable) return cached;
@@ -769,201 +727,111 @@
     if (merged.media_type === 'music' && typeof body.max_duration === 'number') merged.max_duration = body.max_duration;
     if (merged.media_type === 'music' && typeof body.seed === 'string') {
       merged.seed = body.seed;
-      const stored = history.find(item => item.task_id === record.task_id);
+      const stored = histories.music.find(item => item.task_id === record.task_id);
       if (stored && stored.seed !== body.seed) {
         stored.seed = body.seed;
-        persistHistory();
+        persistModality('music');
       }
     }
     live.set(record.task_id, merged);
     return merged;
   }
-  function musicWide() {
-    return document.body.classList.contains('mode-music') && window.matchMedia('(min-width: 1000px)').matches;
-  }
-  function activeMusicTask(tasks) {
-    const source = tasks || latestTasks;
-    const music = source.filter(task => task && task.media_type === 'music');
-    if (pinnedMusicId && music.some(task => task.task_id === pinnedMusicId)) {
-      return music.find(task => task.task_id === pinnedMusicId) || null;
+  function upsertCard(task, kind) {
+    if (kind !== mediaType) return;
+    const view = taskView(task);
+    let entry = rendered.get(task.task_id);
+    if (!entry || entry.kind !== kind) {
+      const turn = element('div', 'turn');
+      turn.dataset.id = task.task_id;
+      const user = chatUser(task);
+      const agent = chatAgent(task);
+      turn.append(user.message, agent.message);
+      $('thread').append(turn);
+      entry = {turn, footer:user.footer, agent:agent.message, tick:agent.tick, view, kind};
+      rendered.set(task.task_id, entry);
+    } else if (entry.view !== view) {
+      const agent = chatAgent(task);
+      entry.agent.replaceWith(agent.message);
+      entry.agent = agent.message;
+      entry.tick = agent.tick;
+      entry.view = view;
     }
-    const ready = music.filter(task => task.status === 'succeeded' && task.file_ready);
-    if (ready.length) return ready[ready.length - 1];
-    return music.length ? music[music.length - 1] : null;
+    updateWaiting(task, entry);
   }
-  function chooseMusic(taskId) {
-    pinnedMusicId = taskId;
-    placeMusicPlayer();
-  }
-  function bindAudio(task) {
-    const url = resultUrl(task);
-    if (!url) return;
-    if (audio.dataset.taskId !== task.task_id || audio.dataset.url !== url) {
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      heard.textContent = '';
-      problem.hidden = true;
-      reloadFile.hidden = true;
-      audio.dataset.taskId = task.task_id;
-      audio.dataset.url = url;
-      audio.src = url;
+  function paintCurrent(forceBottom) {
+    const kind = mediaType;
+    const tasks = histories[kind].map(record => {
+      const cached = live.get(record.task_id);
+      if (cached && cached.media_type === kind) return cached;
+      const pending = displayRecord(record);
+      pending.status = 'queued';
+      pending.file_ready = false;
+      return pending;
+    }).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    const thread = $('thread');
+    $('record-count').textContent = `最近 ${histories[kind].length} 条记录`;
+    $('intro').hidden = histories[kind].length > 0;
+    const ids = new Set(tasks.map(task => task.task_id));
+    for (const [id, entry] of [...rendered]) {
+      if (!ids.has(id) || entry.kind !== kind) {
+        entry.turn.remove();
+        rendered.delete(id);
+      }
     }
+    for (const task of tasks) upsertCard(task, kind);
+    if (forceBottom) thread.scrollTop = thread.scrollHeight;
   }
-  function renderStage(task) {
-    const link = $('stage-download');
-    const fileNote = $('stage-file');
-    const reload = $('stage-reload');
-    if (!task) {
-      $('stage-title').textContent = '还没有可试听的音乐';
-      $('stage-caption').textContent = '';
-      $('stage-meta').textContent = '';
-      $('stage-empty').hidden = false;
-      fileNote.hidden = true;
-      link.hidden = true;
-      reload.hidden = true;
-      return;
+  async function pollTasks(token) {
+    const jobs = [];
+    for (const kind of MODALITIES) {
+      for (const record of histories[kind]) jobs.push({kind, record});
     }
-    $('stage-empty').hidden = true;
-    $('stage-title').textContent = task.prompt || '音乐';
-    $('stage-caption').textContent = task.lyrics ? task.lyrics : '未填写歌词';
-    const parts = [`请求最大时长 ${formatSeconds(task.max_duration)}`];
-    if (typeof task.seed === 'string' && task.seed) parts.push(`种子 ${task.seed}`);
-    $('stage-meta').textContent = parts.join(' · ');
-    const url = resultUrl(task);
-    const waitingFile = task.status === 'succeeded' && !url;
-    fileNote.hidden = !waitingFile;
-    fileNote.textContent = waitingFile ? '生成已成功，文件暂时不可用。' : '';
-    reload.hidden = !waitingFile;
-    if (url) {
-      link.hidden = false;
-      link.href = `${url}?download=1`;
-      link.download = `studio_${task.task_id.slice(0, 8)}.mp3`;
-    } else {
-      link.hidden = true;
-      link.removeAttribute('href');
+    let lookupFailed = false;
+    for (const job of jobs) {
+      if (token !== refreshToken) return;
+      try {
+        const task = await remoteTask(job.record);
+        if (token !== refreshToken) return;
+        if (mediaType === job.kind) upsertCard(task, job.kind);
+      } catch (error) {
+        console.warn('读取任务失败', error);
+        if (token !== refreshToken) return;
+        const previous = live.get(job.record.task_id);
+        if (mediaType === job.kind) {
+          lookupFailed = true;
+          if (previous) upsertCard(previous, job.kind);
+          else {
+            const pending = displayRecord(job.record);
+            pending.status = 'queued';
+            pending.file_ready = false;
+            pending.lookup_unavailable = true;
+            upsertCard(pending, job.kind);
+          }
+        }
+      }
     }
+    if (token !== refreshToken) return;
+    if (lookupFailed) setNotice('暂时无法查询', true);
+    else if ($('notice').textContent === '暂时无法查询') setNotice('');
   }
-  function releaseAudio() {
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-    audio.dataset.taskId = '';
-    audio.dataset.url = '';
-    heard.textContent = '';
-    playerMount.remove();
-  }
-  function placeMusicPlayer(tasks) {
-    if (tasks) latestTasks = tasks;
-    const task = activeMusicTask();
-    renderStage(task);
-    const ready = task && task.status === 'succeeded' && resultUrl(task);
-    if (!ready) { releaseAudio(); return; }
-    bindAudio(task);
-    const container = musicWide() ? $('stage-player') : document.querySelector(`[data-player-for="${task.task_id}"]`);
-    if (container && playerMount.parentElement !== container) container.append(playerMount);
+  function startPoll(forceBottom) {
+    const token = ++refreshToken;
+    paintCurrent(forceBottom);
+    return pollTasks(token);
   }
   async function reloadMusicFile(taskId) {
-    if (!taskId) return;
     live.delete(taskId);
-    if (audio.dataset.taskId === taskId) releaseAudio();
-    const record = history.find(item => item.task_id === taskId);
+    const record = histories.music.find(item => item.task_id === taskId);
     if (!record) return;
+    const entry = rendered.get(taskId);
+    if (entry) entry.view = '';
     try {
       await remoteTask(record);
     } catch (_error) {
       setNotice('暂时无法查询', true);
+      return;
     }
-    await refreshTasks();
-  }
-  audio.addEventListener('loadedmetadata', () => {
-    problem.hidden = true;
-    reloadFile.hidden = true;
-    heard.textContent = Number.isFinite(audio.duration) ? `浏览器时长 ${formatClock(audio.duration)}` : '';
-  });
-  audio.addEventListener('error', () => {
-    if (!audio.getAttribute('src')) return;
-    problem.hidden = false;
-    problem.textContent = '音频暂时无法播放。可以重新加载文件，不会重新生成。';
-    reloadFile.hidden = false;
-  });
-  reloadFile.addEventListener('click', () => { void reloadMusicFile(audio.dataset.taskId); });
-  $('stage-reload').addEventListener('click', () => {
-    const task = activeMusicTask();
-    if (task) void reloadMusicFile(task.task_id);
-  });
-  async function refreshTasks(forceBottom=false) {
-    if (refreshing) return;
-    refreshing = true;
-    let lookupFailed = false;
-    try {
-      const tasks = [];
-      for (const record of history) {
-        try {
-          tasks.push(await remoteTask(record));
-        } catch (error) {
-          console.warn('读取任务失败', error);
-          lookupFailed = true;
-          const previous = live.get(record.task_id);
-          if (previous) {
-            tasks.push(previous);
-          } else {
-            const pending = displayRecord(record);
-            pending.status = 'queued';
-            pending.file_ready = false;
-            pending.error = null;
-            pending.lookup_unavailable = true;
-            tasks.push(pending);
-          }
-        }
-      }
-      const thread = $('thread');
-      const shouldScroll = forceBottom || nearBottom(thread) || !initialized;
-      tasks.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-      $('record-count').textContent = `最近 ${history.length} 条记录`;
-      $('intro').hidden = history.length > 0;
-      const ids = new Set(tasks.map(task => task.task_id));
-      for (const [id, entry] of rendered) {
-        if (!ids.has(id)) {
-          entry.turn.remove();
-          rendered.delete(id);
-          for (const record of localAttachmentPreviews.get(id) || []) URL.revokeObjectURL(record.url);
-          localAttachmentPreviews.delete(id);
-        }
-      }
-      for (const task of tasks) {
-        let entry = rendered.get(task.task_id);
-        const view = `${task.status}|${task.file_ready ? 1 : 0}|${task.seed || ''}|${task.lookup_unavailable ? 'x' : ''}`;
-        if (!entry) {
-          const turn = element('div', 'turn');
-          turn.dataset.id = task.task_id;
-          const user = chatUser(task);
-          const agent = chatAgent(task);
-          turn.append(user.message, agent.message);
-          thread.append(turn);
-          entry = {turn, footer:user.footer, agent:agent.message, tick:agent.tick, view};
-          rendered.set(task.task_id, entry);
-        } else if (entry.view !== view) {
-          const agent = chatAgent(task);
-          entry.agent.replaceWith(agent.message);
-          entry.agent = agent.message;
-          entry.tick = agent.tick;
-          entry.view = view;
-        }
-        updateWaiting(task, entry);
-      }
-      placeMusicPlayer(tasks);
-      if (shouldScroll) thread.scrollTop = thread.scrollHeight;
-      initialized = true;
-      if (lookupFailed) setNotice('暂时无法查询', true);
-      else if ($('notice').textContent === '暂时无法查询') setNotice('');
-    } catch (error) {
-      console.warn('读取任务失败', error);
-      $('record-count').textContent = '记录暂不可用';
-      setNotice('暂时无法查询', true);
-    } finally {
-      refreshing = false;
-    }
+    if (mediaType === 'music') upsertCard(live.get(taskId), 'music');
   }
   function statusWord(value) {
     return {ok:'在线', unreachable:'不可达', misconfigured:'未配置', degraded:'异常'}[value] || '未知';
@@ -1021,7 +889,7 @@
       lyrics: mediaType === 'music' ? $('lyrics').value : '',
       size: $('resolution').value,
       custom: mediaType === 'music' ? $('custom-duration').value : '',
-      shortcut: mediaType === 'music' ? selectedShortcut() : '',
+      shortcut: mediaType === 'music' ? selectedShortcutValue() : '',
       seedText: mediaType === 'music' ? $('seed').value : '',
       first: mediaType === 'video' && $('mode').value !== 't2v' ? $('first').files[0] : null,
       last: mediaType === 'video' && $('mode').value === 'flf' ? $('last').files[0] : null,
@@ -1103,7 +971,7 @@
       clearStoredDraft(snapshot.mediaType);
       if (mediaType === snapshot.mediaType) $('prompt').value = '';
       setNotice(`任务 ${body.task_id.slice(0, 8)} 已提交。`);
-      await refreshTasks(true);
+      await startPoll(true);
     } catch (error) {
       setNotice(`提交失败：${error.message}`, true);
     } finally {
@@ -1120,10 +988,9 @@
   }
   $('prompt').addEventListener('keydown', submitOnCommand);
   $('lyrics').addEventListener('keydown', submitOnCommand);
-  window.matchMedia('(min-width: 1000px)').addEventListener('change', () => placeMusicPlayer());
-  refreshTasks(true);
+  void startPoll(true);
   refreshHealth();
-  setInterval(() => refreshTasks(), 5000);
+  setInterval(() => { void startPoll(false); }, 5000);
   setInterval(refreshHealth, 15000);
 </script>
 </body>

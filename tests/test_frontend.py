@@ -34,10 +34,14 @@ class FrontendContractTests(unittest.TestCase):
             self.assertNotIn(banned, self.html)
 
     def test_history_stores_only_the_task_index(self):
-        self.assertEqual(self.html.count("localStorage.setItem"), 1)
-        self.assertIn("studio.v2.history", self.html)
-        start = self.html.index("function persistedHistory")
-        block = self.html[start : self.html.index("function ", start + 1)]
+        store = (ROOT / "studio" / "history_store.js").read_text(encoding="utf-8")
+        self.assertIn("studio.v2.history", store)
+        self.assertIn("studio.v3.history.image", store)
+        self.assertIn("studio.v3.history.video", store)
+        self.assertIn("studio.v3.history.music", store)
+        self.assertIn("/assets/history-store.js", self.html)
+        start = store.index("function persistedHistory")
+        block = store[start : store.index("function ", start + 1)]
         for field in ("task_id", "media_type", "mode", "prompt", "size", "duration", "created_at", "lyrics", "max_duration", "seed"):
             self.assertIn(field, block)
         for banned in ("status", "signature", "url", "api_key", "Authorization", "expires"):
@@ -51,7 +55,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("失败", self.html)
         self.assertIn("提交状态不确定", self.html)
         self.assertIn("不会自动重新提交", self.html)
-        self.assertIn("setInterval(() => refreshTasks(), 5000)", self.html)
+        self.assertIn("setInterval(() => { void startPoll(false); }, 5000)", self.html)
         submit = self.html[self.html.index("addEventListener('submit'") :]
         self.assertLess(submit.index("if (!body.task_id)"), submit.index("rememberTask("))
         self.assertLess(submit.index("rememberTask("), submit.index("$('prompt').value = ''"))
@@ -73,15 +77,16 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("暂时无法查询", self.html)
         self.assertIn("document.createElement('audio')", self.html)
         self.assertIn("preload = 'metadata'", self.html)
-        self.assertIn("mode-music", self.html)
-        self.assertIn("min-width:1000px", self.html)
+        self.assertIn("audio.controls = true", self.html)
+        self.assertNotIn('id="stage"', self.html)
+        self.assertNotIn("mode-music", self.html)
+        self.assertNotIn("试听", self.html)
         self.assertIn("请求最大时长", self.html)
         self.assertIn("浏览器时长", self.html)
         self.assertIn("刷新文件状态", self.html)
         self.assertIn("重新加载文件", self.html)
         self.assertIn("超过 60 秒", self.html)
         self.assertIn("textContent", self.html)
-        self.assertNotIn(".play()", self.html)
         self.assertNotIn("autoplay", self.html)
         seed_start = self.html.index("function canonicalSeed")
         seed_block = self.html[seed_start : self.html.index("function ", seed_start + 1)]

@@ -32,7 +32,8 @@ Studio 不请求 `:8189`、`:8190`、`:8191` 或旧的 `:8089`。音乐也只经
 - `studio/inference_client.py`：按 multimodal-inference-api 创建和查询图片、视频、音乐任务，并校验下载地址。
 - `studio/validation.py`：提示词、分辨率、参考图和音乐请求校验。
 - `studio/api/routes.py`：上表中的页面接口。音乐文件在这里做单段 Range 切片。
-- `index.html`：原有对话页面，音乐模式增加试听区。任务索引放在 `localStorage`。
+- `index.html`：图片、视频、音乐共用纵向对话页。每种模态只显示自己的记录，音乐结果卡内嵌音频播放器。
+- `studio/history_store.js`：把旧的 `studio.v2.history` 拆到三个 `studio.v3.history.*` 键，每种保留 30 条。
 
 没有任务数据库，也没有后台 worker。一次页面提交只向 8090 发一次创建请求。`needs_review` 后页面停止轮询，不会自动再创建。
 

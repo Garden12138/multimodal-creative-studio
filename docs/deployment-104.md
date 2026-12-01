@@ -278,6 +278,24 @@ curl --noproxy '*' -sS -D - -o /tmp/studio-music-range.bin \
 
 回退只动 Studio。先 `./scripts/stop.sh`，确认工作区没有新的本地修改，再按 `$BACKUP/commit.txt` 里的旧 SHA 检出。分支已经移动时用该 SHA 做 detached checkout，不要覆盖分支。必要时从同一次备份恢复 `.env` 并 `chmod 600`。然后用原来的 Conda 和 `./scripts/start.sh` 启动。保留浏览器历史。旧页面可能暂时不认识音乐记录，回退后不要提交新任务把历史覆盖掉。不要恢复 8089，也不要停止 8090、8189、8190。
 
+## 播放和历史修复后的更新
+
+`cfc2a50` 之后的页面修复仍只替换 8088 上的 Studio。不要清空浏览器 `localStorage`，否则旧的 `studio.v2.history` 无法拆进三个新键。已经不在这个键里的记录，页面无法恢复。
+
+```bash
+cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/music3-integration
+git merge --ff-only origin/feature/music3-integration
+git rev-parse HEAD
+"$STUDIO_PYTHON" -m unittest discover -s tests -t . -v
+./scripts/stop.sh
+STUDIO_PYTHON="$STUDIO_PYTHON" ./scripts/start.sh
+curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
+```
+
+浏览器强制刷新 `http://192.168.10.104:8088`。分别打开图片、视频、音乐，确认只看到对应历史。音乐结果卡应能直接播放和下载，页面左侧不再有试听栏。
+
 ## 页面操作
 
 1. 打开 `http://192.168.10.104:8088`。页头应分别显示图片、视频和音乐状态。音乐不可用时，图片和视频仍可提交。
