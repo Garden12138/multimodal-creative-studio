@@ -73,6 +73,7 @@ unittest：**通过 52，失败 0，跳过 0**。输出末尾是 `OK`，没有 `
 | 验收收尾提交 | `d73e16e9456275b00c05187212f64d4b83976206` |
 | 功能合并提交 | `a7399b4d002a444763006e71e84b70b4e101ae5d` |
 | 功能 PR | https://github.com/Garden12138/multimodal-creative-studio/pull/2 |
+| 收尾 PR | https://github.com/Garden12138/multimodal-creative-studio/pull/3 |
 | 版本文件 | 无。仓库没有 `__version__` 或版本号文件，因此没有改版本号 |
 | Tag | `v3.0.0`。此前没有任何 Tag。V2 只通过 PR #1 进入 `main`，没有版本序列可递增。本次按 Studio V3 这个产品里程碑打第一个 Tag |
 | Release | https://github.com/Garden12138/multimodal-creative-studio/releases/tag/v3.0.0 |
@@ -98,4 +99,4 @@ Chrome 与 Cursor 的历史互不可见不是剩余缺陷。
 - 自动化验收：通过。52 通过，0 失败，0 跳过。
 - 人工验收：试听通过；Cursor 内置浏览器中的图片、视频、音乐历史通过。
 - 页面验收：PASS_WITH_LIMITATIONS。未执行的三项仍不是 PASS。
-- 正式发布：功能已在 PR #2 进入 `main`。`v3.0.0` 与 GitHub Release 随本报告进入 `main` 后创建。
+- 正式发布：功能已在 PR #2 进入 `main`。本报告由 PR #3 进入 `main`，随后创建 `v3.0.0` 与 GitHub Release。
