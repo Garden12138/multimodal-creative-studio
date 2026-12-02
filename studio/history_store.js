@@ -156,13 +156,76 @@
     };
   }
 
+  var ACCOUNT_IMPORT_MARK = 'studio.v3.account_import';
+  var BROWSER_ID_KEY = 'studio.v3.browser_id';
+
+  function makeUuid() {
+    var bytes = new Uint8Array(16);
+    var cryptoObj = root.crypto;
+    var index = 0;
+    if (cryptoObj && cryptoObj.getRandomValues) cryptoObj.getRandomValues(bytes);
+    else {
+      for (index = 0; index < 16; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+    }
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    var hex = [];
+    for (index = 0; index < 16; index += 1) hex.push((bytes[index] + 256).toString(16).slice(1));
+    return hex.slice(0, 4).join('') + '-' + hex.slice(4, 6).join('') + '-' + hex.slice(6, 8).join('') + '-' + hex.slice(8, 10).join('') + '-' + hex.slice(10, 16).join('');
+  }
+
+  function browserId(storage) {
+    var current = '';
+    try { current = storage.getItem(BROWSER_ID_KEY) || ''; } catch (error) { return ''; }
+    if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(current)) return current;
+    var created = makeUuid();
+    try { storage.setItem(BROWSER_ID_KEY, created); } catch (error) { return ''; }
+    return created;
+  }
+
+  function importCandidates(storage) {
+    var migrated = migrateStoredHistories(storage);
+    if (!migrated.ok) return {ok: false, items: []};
+    var items = [];
+    MODALITIES.forEach(function (kind) {
+      (migrated.histories[kind] || []).forEach(function (item) { items.push(item); });
+    });
+    return {ok: true, items: items};
+  }
+
+  function accountImportMark(storage) {
+    try { return storage.getItem(ACCOUNT_IMPORT_MARK); } catch (error) { return null; }
+  }
+
+  function rememberAccountImport(storage, mark) {
+    if (!mark || mark.ok !== true) return {saved: false};
+    try {
+      storage.setItem(ACCOUNT_IMPORT_MARK, JSON.stringify({
+        browser_id: mark.browser_id,
+        user_id: mark.user_id,
+        imported_at: mark.imported_at
+      }));
+    } catch (error) {
+      return {saved: false};
+    }
+    var legacy = null;
+    try { legacy = storage.getItem(LEGACY_HISTORY_KEY); } catch (error) { legacy = null; }
+    return {saved: true, legacy: legacy};
+  }
+
   root.StudioHistory = {
     LEGACY_HISTORY_KEY: LEGACY_HISTORY_KEY,
     HISTORY_KEYS: HISTORY_KEYS,
     MIGRATION_MARK: MIGRATION_MARK,
+    ACCOUNT_IMPORT_MARK: ACCOUNT_IMPORT_MARK,
+    BROWSER_ID_KEY: BROWSER_ID_KEY,
     validRecord: validRecord,
     normalizeRecord: normalizeRecord,
     persistedHistory: persistedHistory,
-    migrateStoredHistories: migrateStoredHistories
+    migrateStoredHistories: migrateStoredHistories,
+    browserId: browserId,
+    importCandidates: importCandidates,
+    accountImportMark: accountImportMark,
+    rememberAccountImport: rememberAccountImport
   };
 })(typeof window !== 'undefined' ? window : globalThis);

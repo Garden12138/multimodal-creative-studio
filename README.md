@@ -41,6 +41,8 @@ python -m unittest discover -s tests -t .
 
 浏览器打开 `http://127.0.0.1:8088`。104 上是 `http://192.168.10.104:8088`。
 
-图片、视频、音乐各自保存浏览器历史，键名分别是 `studio.v3.history.image`、`studio.v3.history.video`、`studio.v3.history.music`。旧的 `studio.v2.history` 会在打开页面时拆开，原键保留。刷新后用任务编号向 8090 查询真实状态。旧的 Studio SQLite 不迁移。
+打开页面后先注册或登录。图片、视频、音乐历史按账号存在 Studio 自己的 SQLite 里，默认文件是 `data/studio-users.sqlite3`。同一账号换浏览器能看到同一份历史；别的账号看不到。新任务不再写入浏览器历史。旧的 `studio.v2.history` 和 `studio.v3.history.*` 只在用户确认后导入当前账号，导入成功前不会清掉这些键。已经被旧的 30 条上限挤掉的记录无法恢复。
 
-接入细节见 `docs/inference-api-integration.md`，音乐契约见 `spec/05-music3-integration.md`，104 操作见 `docs/deployment-104.md`。
+删除一条、清空当前工作区或清空全部历史，只删除当前用户在 Studio 里的关联行。不会调用推理服务的删除接口，也不会删除生成文件。
+
+认证、历史和 104 回滚见 `docs/user-auth-and-history.md`。接入细节见 `docs/inference-api-integration.md`，音乐契约见 `spec/05-music3-integration.md`，104 操作见 `docs/deployment-104.md`。

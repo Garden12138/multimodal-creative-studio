@@ -7,14 +7,13 @@ import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi.testclient import TestClient
-
 from studio.app_factory import create_app
 from studio.errors import StudioError
 from studio.http_client import HttpResponse
 from studio.inference_client import InferenceClient, resolve_signed_url
 from studio.validation import parse_music_request
 from tests.helpers import (
+    StudioClient,
     ASSET_ID,
     EXPIRES,
     SIGNATURE,
@@ -136,7 +135,7 @@ class MusicApiTests(unittest.TestCase):
 
     def client_for(self, routes):
         self.transport = route_transport(routes)
-        return TestClient(create_app(self.settings, self.transport))
+        return StudioClient(create_app(self.settings, self.transport))
 
     def test_create_forwards_exact_contract_once_and_returns_seed_as_string(self):
         routes = {

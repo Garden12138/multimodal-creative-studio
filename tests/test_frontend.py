@@ -28,8 +28,20 @@ class FrontendContractTests(unittest.TestCase):
             "/api/generate/image",
             "/api/generate/video",
             "/api/generate/music",
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/me",
+            "/api/history",
+            "退出登录",
+            "导入到当前账号",
+            "暂不导入",
+            "清空当前工作区",
+            "清空全部历史",
+            "删除这条记录",
+            "加载更早记录",
         ):
             self.assertIn(required, self.html)
+        self.assertNotIn("rememberTask(", self.html)
         for banned in ("/api/v1/tasks", "8089", "8189", "8190", "8191", "8090", "comfyui", "INFERENCE_API_KEY", "innerHTML"):
             self.assertNotIn(banned, self.html)
 
@@ -57,8 +69,8 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("不会自动重新提交", self.html)
         self.assertIn("setInterval(() => { void startPoll(false); }, 5000)", self.html)
         submit = self.html[self.html.index("addEventListener('submit'") :]
-        self.assertLess(submit.index("if (!body.task_id)"), submit.index("rememberTask("))
-        self.assertLess(submit.index("rememberTask("), submit.index("$('prompt').value = ''"))
+        self.assertLess(submit.index("if (!body.task_id)"), submit.index("loadHistories("))
+        self.assertLess(submit.index("loadHistories("), submit.index("$('prompt').value = ''"))
         self.assertEqual(submit.count("/api/generate/image"), 1)
         self.assertEqual(submit.count("/api/generate/video"), 1)
         self.assertEqual(submit.count("/api/generate/music"), 1)

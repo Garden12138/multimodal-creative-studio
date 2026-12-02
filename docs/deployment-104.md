@@ -306,3 +306,20 @@ curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
 6. 同一次点击只产生一个 8090 任务。失败或“提交状态不确定”时不要再点一次，除非确实要新建另一个任务。
 7. 音乐模式使用曲风描述，歌词可选。先用 15 秒做页面验收。超过 60 秒的最大时长尚未作为 Studio 真机能力验收，不要把它当成已测时长。
 8. 音乐任务生成中刷新页面，应恢复同一个任务编号，不应自动再创建。完成后用页面播放、暂停、拖动和下载。下载响应应为 `audio/mpeg`。
+
+## 用户认证与个人历史
+
+这一步仍然只替换 8088 上的 Studio。不要停止或重启 8090、8189、8190，不要恢复 8089，也不要删除推理任务或生成文件。
+
+操作顺序、新增环境变量、依赖安装、备份和回滚写在 `docs/user-auth-and-history.md`。部署时只给现有 `.env` 补上下面这些键，不要覆盖 `INFERENCE_API_KEY`：
+
+```dotenv
+STUDIO_REGISTRATION_ENABLED=true
+STUDIO_USER_DB_PATH=/home/bj-ai/ai-services/multimodal-creative-studio/data/studio-users.sqlite3
+STUDIO_SESSION_TTL_SECONDS=604800
+STUDIO_COOKIE_SECURE=false
+```
+
+当前是内网 HTTP，`STUDIO_COOKIE_SECURE` 必须保持 `false`。改成 HTTPS 之后再设为 `true`。
+
+员工浏览器里的旧历史不会自动绑到第一个登录的人。登录后页面会询问是否导入。确认之前不要清空 `localStorage`。删除 Studio 历史不会删除 8090 里的任务。
