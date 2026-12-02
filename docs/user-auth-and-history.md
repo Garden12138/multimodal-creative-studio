@@ -64,10 +64,19 @@ bash -n scripts/lib.sh
 
 只更新 Studio。不要 SSH 进服务器后停止、重启或重新部署 8090、8189、8190。不要恢复已经下线的 8089。
 
-部署前在服务器上记录并备份，备份放在仓库外，权限 600：
+当前版本对齐这个分支，不要检出旧的 `feature/inference-api-integration` 或 `feature/music3-integration`：
 
 ```bash
 cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/user-auth-history
+git pull --ff-only origin feature/user-auth-history
+git rev-parse HEAD
+```
+
+部署前在服务器上记录状态，并用 SQLite 在线备份复制用户库。不要把正在使用的数据库文件和 WAL 文件分别 `cp` 出来。Studio 可以继续运行，备份脚本会生成一个一致的快照。源库不存在时脚本跳过，首次部署不会因此失败。
+
+```bash
 BACKUP="$HOME/studio-backups/auth-history-$(date +%Y%m%d%H%M%S)"
 mkdir -p "$BACKUP"
 git rev-parse HEAD > "$BACKUP/commit.txt"
@@ -75,14 +84,13 @@ git status --short > "$BACKUP/status.txt"
 git branch --show-current > "$BACKUP/branch.txt"
 cp -p .env "$BACKUP/env"
 chmod 600 "$BACKUP/env"
-if [[ -f data/studio-users.sqlite3 ]]; then
-  cp -p data/studio-users.sqlite3 "$BACKUP/studio-users.sqlite3"
-  [[ -f data/studio-users.sqlite3-wal ]] && cp -p data/studio-users.sqlite3-wal "$BACKUP/"
-  [[ -f data/studio-users.sqlite3-shm ]] && cp -p data/studio-users.sqlite3-shm "$BACKUP/"
-fi
+python3 scripts/backup_user_db.py \
+  --source data/studio-users.sqlite3 \
+  --dest "$BACKUP/studio-users.sqlite3"
+chmod 600 "$BACKUP/studio-users.sqlite3" 2>/dev/null || true
 ```
 
-首次部署时用户库可能还不存在，这是正常的。不要复制 Inference API 的数据库，也不要打包 ComfyUI 的输出目录。
+`backup_state=skipped` 表示还没有用户库。`backup_state=ok` 表示快照已通过完整性检查，文件权限是 600。不要复制 Inference API 的数据库，也不要打包 ComfyUI 的输出目录。Studio 启动时会把用户库、WAL 和 SHM 收成 600；不要为了这个去改共享目录的权限。
 
 拉代码后只在现有 Conda 环境 `h3-video-studio` 里安装 Argon2 绑定：
 
@@ -139,9 +147,16 @@ git checkout --detach "$(cat "$BACKUP/commit.txt")"
 # 如部署时改过 .env，从备份恢复并保持 600
 cp -p "$BACKUP/env" .env
 chmod 600 .env
+if [[ -f "$BACKUP/studio-users.sqlite3" ]]; then
+  cp -p "$BACKUP/studio-users.sqlite3" data/studio-users.sqlite3
+  chmod 600 data/studio-users.sqlite3
+  rm -f data/studio-users.sqlite3-wal data/studio-users.sqlite3-shm
+fi
 ./scripts/start.sh
 curl -fsS --noproxy '*' http://127.0.0.1:8088/api/health
 ```
+
+恢复用户库时只替换这一份已经通过完整性检查的快照，并删掉它旁边可能残留的 WAL/SHM，避免旧日志重放到新快照上。不要删除 Inference API 或 ComfyUI 的文件。
 
 回滚时不要做这些事：
 
@@ -155,9 +170,10 @@ curl -fsS --noproxy '*' http://127.0.0.1:8088/api/health
 
 ## 行为说明
 
-- 密码使用 Argon2id。数据库不保存明文密码，也不保存原始 Session token 或 CSRF token，只保存它们的哈希。
+- 密码使用 Argon2id。数据库不保存明文密码，也不保存原始 Session token，只保存 Session token 的哈希。
+- 同一个 Session 的 CSRF token 在登录期间保持不变，服务端保存这一枚 token，多个标签页调用 `/api/auth/me` 会拿到同一个值。它不能代替 HttpOnly Session Cookie。无效 token 仍然拒绝。退出登录会撤销整个 Session。
 - Cookie 名是 `studio_session`，HttpOnly、SameSite=Lax、Path=/。前端不把 Session 或 CSRF 写入 localStorage。
-- `/api/auth/me` 会轮换 CSRF token。页面把它放在内存里。收到 CSRF 失效时会重新取一次再重试。
+- 退出登录只有在服务端返回 204 时才显示成功。Session 已经失效时回到登录页。403、500 或网络失败会留在工作台并提示错误，不会清掉当前页面上的历史。
 - 登录失败不区分用户名不存在和密码错误。注册和登录有基本失败次数限制，限制只在单个 Studio 进程的内存里，和单 worker 启动方式一致。
 - 生成请求成功后才写历史。如果推理任务已经创建但 Studio 写库失败，接口返回「任务可能已提交，但历史保存失败」，不会删除上游任务，也不会自动再提交一次。
 - 查询和下载会先确认这条 `task_id` 属于当前用户。不属于本人、或已经从历史里删除的，统一返回 404。底层推理记录不受影响。

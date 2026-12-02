@@ -62,7 +62,7 @@ class AuthTests(unittest.TestCase):
         me = self.client.get("/api/auth/me")
         self.assertEqual(me.status_code, 200, me.text)
         self.assertEqual(me.json()["user"]["id"], body["user"]["id"])
-        self.assertNotEqual(me.json()["csrf_token"], body["csrf_token"])
+        self.assertEqual(me.json()["csrf_token"], body["csrf_token"])
         self.assertNotIn("password", me.text.lower())
 
     def test_duplicate_and_case_conflict_share_one_username(self):
@@ -100,9 +100,10 @@ class AuthTests(unittest.TestCase):
     def test_logout_revokes_the_session_and_expired_sessions_are_rejected(self):
         registered = _register(self.client, "alice")
         csrf = self.client.get("/api/auth/me").json()["csrf_token"]
-        stale = registered.json()["csrf_token"]
-        rejected = self.client.post("/api/auth/logout", headers={"X-CSRF-Token": stale})
+        self.assertEqual(csrf, registered.json()["csrf_token"])
+        rejected = self.client.post("/api/auth/logout", headers={"X-CSRF-Token": "not-the-token"})
         self.assertEqual(rejected.status_code, 403, rejected.text)
+        self.assertEqual(rejected.json()["error"]["code"], "CSRF_INVALID")
         logged_out = self.client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf})
         self.assertEqual(logged_out.status_code, 204, logged_out.text)
         self.assertIn("max-age=0", logged_out.headers["set-cookie"].lower())
@@ -200,6 +201,34 @@ class AuthTests(unittest.TestCase):
             self.assertEqual(_login(client, "alice", "wrong-password-2").status_code, 401)
             limited = _login(client, "alice", PASSWORD)
             self.assertEqual(limited.status_code, 429, limited.text)
+
+    def test_two_tabs_keep_one_csrf_token_for_the_same_session(self):
+        registered = _register(self.client, "alice")
+        first = registered.json()["csrf_token"]
+        cookie = self.client.cookies.get("studio_session")
+        other = TestClient(self.app)
+        other.cookies.set("studio_session", cookie)
+        tab_a = self.client.get("/api/auth/me")
+        tab_b = other.get("/api/auth/me")
+        again = self.client.get("/api/auth/me")
+        self.assertEqual(tab_a.status_code, 200, tab_a.text)
+        self.assertEqual(tab_b.status_code, 200, tab_b.text)
+        self.assertEqual(tab_a.json()["csrf_token"], first)
+        self.assertEqual(tab_b.json()["csrf_token"], first)
+        self.assertEqual(again.json()["csrf_token"], first)
+        for client, token in ((self.client, first), (other, tab_b.json()["csrf_token"])):
+            removed = client.delete(
+                "/api/history/image/" + "a" * 32,
+                headers={"X-CSRF-Token": token},
+            )
+            self.assertEqual(removed.status_code, 404, removed.text)
+            self.assertNotEqual(removed.json()["error"]["code"], "CSRF_INVALID")
+        rejected = other.post("/api/auth/logout", headers={"X-CSRF-Token": "not-the-token"})
+        self.assertEqual(rejected.status_code, 403, rejected.text)
+        self.assertEqual(rejected.json()["error"]["code"], "CSRF_INVALID")
+        logged_out = self.client.post("/api/auth/logout", headers={"X-CSRF-Token": first})
+        self.assertEqual(logged_out.status_code, 204, logged_out.text)
+        self.assertEqual(other.get("/api/auth/me").status_code, 401)
 
     def test_secure_cookie_flag_follows_configuration(self):
         self.settings = auth_settings(self.tmp / "secure", cookie_secure=True)

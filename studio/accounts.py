@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import sqlite3
 from contextlib import contextmanager
@@ -102,18 +103,27 @@ class AccountStore:
             conn.execute("UPDATE sessions SET last_seen_at = ? WHERE id = ?", (now, row["session_id"]))
             return CurrentUser(row["user_id"], row["username"], row["display_name"], row["session_id"])
 
-    def rotate_csrf(self, session_id: str) -> str | None:
-        raw = secrets.token_urlsafe(32)
+    def current_csrf(self, session_id: str) -> str | None:
+        """Return the CSRF token minted with this session. Repeat calls do not replace it."""
         now = self._stamp()
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT id FROM sessions WHERE id = ? AND revoked_at IS NULL AND expires_at > ?",
+                """
+                SELECT csrf_token FROM sessions
+                WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+                """,
                 (session_id, now),
             ).fetchone()
             if row is None:
                 return None
-            conn.execute("UPDATE sessions SET csrf_token_hash = ? WHERE id = ?", (_digest(raw), session_id))
-        return raw
+            if row["csrf_token"]:
+                return row["csrf_token"]
+            raw = secrets.token_urlsafe(32)
+            conn.execute(
+                "UPDATE sessions SET csrf_token = ?, csrf_token_hash = ? WHERE id = ?",
+                (raw, _digest(raw), session_id),
+            )
+            return raw
 
     def csrf_matches(self, session_id: str, raw_csrf: str) -> bool:
         if not raw_csrf:
@@ -307,15 +317,26 @@ class AccountStore:
             conn.execute(
                 """
                 INSERT INTO sessions
-                (id, user_id, token_hash, csrf_token_hash, created_at, expires_at, last_seen_at, revoked_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+                (id, user_id, token_hash, csrf_token, csrf_token_hash, created_at, expires_at, last_seen_at, revoked_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
                 """,
-                (session_id, user_id, _digest(raw_token), _digest(raw_csrf), created_at, expires_at, created_at),
+                (
+                    session_id,
+                    user_id,
+                    _digest(raw_token),
+                    raw_csrf,
+                    _digest(raw_csrf),
+                    created_at,
+                    expires_at,
+                    created_at,
+                ),
             )
         return CurrentUser(user_id, username, display_name, session_id), raw_token, raw_csrf
 
     def _prepare(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        _create_private_file(self.path)
+        restrict_sqlite_files(self.path)
         with self._connect() as conn:
             conn.execute(
                 """
@@ -333,9 +354,20 @@ class AccountStore:
                     "INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?)",
                     (self._stamp(),),
                 )
+                current = 1
+            if current < 2:
+                columns = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)")}
+                if "csrf_token" not in columns:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN csrf_token TEXT")
+                conn.execute(
+                    "INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?)",
+                    (self._stamp(),),
+                )
+        restrict_sqlite_files(self.path)
 
     @contextmanager
     def _connect(self):
+        restrict_sqlite_files(self.path)
         conn = sqlite3.connect(self.path, timeout=5)
         try:
             conn.row_factory = sqlite3.Row
@@ -349,12 +381,57 @@ class AccountStore:
             raise
         finally:
             conn.close()
+            restrict_sqlite_files(self.path)
 
     def _stamp(self, moment: datetime | None = None) -> str:
         value = self.now() if moment is None else moment
         if value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def restrict_sqlite_files(path: Path) -> None:
+    """Tighten the database and its WAL/SHM sidecars. Skip non-POSIX platforms."""
+    if os.name != "posix":
+        return
+    for candidate in (path, Path(str(path) + "-wal"), Path(str(path) + "-shm")):
+        if candidate.is_file():
+            os.chmod(candidate, 0o600)
+
+
+def _create_private_file(path: Path) -> None:
+    if path.exists():
+        return
+    if os.name == "posix":
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        os.close(fd)
+    else:
+        path.touch()
+    restrict_sqlite_files(path)
+
+
+def backup_database(source: Path, destination: Path) -> str:
+    """Copy a live user database with the SQLite online backup API.
+
+    Returns ``skipped`` when the source file is absent, otherwise ``ok``.
+    The destination is one consistent file, mode 600 on POSIX.
+    """
+    if not source.is_file():
+        return "skipped"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    _create_private_file(destination)
+    source_conn = sqlite3.connect(source, timeout=5)
+    dest_conn = sqlite3.connect(destination, timeout=5)
+    try:
+        source_conn.backup(dest_conn)
+        checked = dest_conn.execute("PRAGMA integrity_check").fetchone()
+        if checked is None or checked[0] != "ok":
+            raise RuntimeError("backup integrity check failed")
+    finally:
+        dest_conn.close()
+        source_conn.close()
+    restrict_sqlite_files(destination)
+    return "ok"
 
 
 def _digest(raw: str) -> str:
@@ -381,6 +458,7 @@ SCHEMA_V1 = (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL REFERENCES users(id),
         token_hash TEXT NOT NULL UNIQUE,
+        csrf_token TEXT,
         csrf_token_hash TEXT NOT NULL,
         created_at TEXT NOT NULL,
         expires_at TEXT NOT NULL,

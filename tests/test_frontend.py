@@ -46,6 +46,11 @@ class FrontendContractTests(unittest.TestCase):
         ):
             self.assertIn(required, self.html)
         self.assertNotIn("rememberTask(", self.html)
+        logout = self.html[self.html.index("async function logout") : self.html.index("function startTimers")]
+        self.assertLess(logout.index("response.status === 204"), logout.index("resetWorkspaceMemory("))
+        self.assertIn("response.status === 401", logout)
+        self.assertIn("退出登录失败，请检查网络后重试。", logout)
+        self.assertLess(logout.index("退出登录失败，请检查网络后重试。"), logout.index("response.status === 204"))
         for banned in ("/api/v1/tasks", "8089", "8189", "8190", "8191", "8090", "comfyui", "INFERENCE_API_KEY", "innerHTML"):
             self.assertNotIn(banned, self.html)
 

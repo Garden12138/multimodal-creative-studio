@@ -88,7 +88,7 @@ def register_routes(app) -> None:
     @app.get("/api/auth/me")
     def me(request: Request):
         user = require_user(request)
-        csrf = request.app.state.accounts.rotate_csrf(user.session_id)
+        csrf = request.app.state.accounts.current_csrf(user.session_id)
         if not csrf:
             raise StudioError("AUTH_REQUIRED", "请先登录。", 401)
         return {"user": public_user(user), "csrf_token": csrf}

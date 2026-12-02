@@ -309,9 +309,19 @@ curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
 
 ## 用户认证与个人历史
 
-这一步仍然只替换 8088 上的 Studio。不要停止或重启 8090、8189、8190，不要恢复 8089，也不要删除推理任务或生成文件。
+这一步仍然只替换 8088 上的 Studio。不要停止或重启 8090、8189、8190，不要恢复 8089，也不要删除推理任务或生成文件。上面的 Inference API 和 Music3 步骤是当时的部署记录，不要拿来覆盖这次分支。
 
-操作顺序、新增环境变量、依赖安装、备份和回滚写在 `docs/user-auth-and-history.md`。部署时只给现有 `.env` 补上下面这些键，不要覆盖 `INFERENCE_API_KEY`：
+当前 V3.1 先把代码对齐到 `feature/user-auth-history`：
+
+```bash
+cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/user-auth-history
+git pull --ff-only origin feature/user-auth-history
+git rev-parse HEAD
+```
+
+然后按 `docs/user-auth-and-history.md` 做在线备份、补 `.env`、安装 `argon2-cffi`、跑测试并只重启 8088。部署时只给现有 `.env` 补上下面这些键，不要覆盖 `INFERENCE_API_KEY`：
 
 ```dotenv
 STUDIO_REGISTRATION_ENABLED=true

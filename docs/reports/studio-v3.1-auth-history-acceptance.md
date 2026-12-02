@@ -60,3 +60,30 @@ V3 收尾时的 52 项测试仍然通过。新增 16 项，覆盖注册、登录
 同一进程上还用接口确认：未登录不能生成；注册用户的图片历史为空；另一个用户删除一条不存在的记录得到 404；退出后原 Cookie 不能再访问 `/api/auth/me`；数据库里有 Argon2id 哈希，没有明文密码。
 
 没有在浏览器里提交真实生成。删除后的列表消失、文件哈希不变，由上面的 mock 测试证明。
+
+## 第二轮 Review 修复
+
+日期：2026-12-02。仍未连接 104，没有做真机验收。
+
+### 修复的问题
+
+1. V3.1 部署步骤改为 `git fetch`、`git switch feature/user-auth-history`、`git pull --ff-only`。旧的 Inference API 和 Music3 部署记录保留。
+2. 用户库、WAL 和 SHM 在创建后以及每次打开时收成 `600`。没有改父目录权限。
+3. 备份改为 `scripts/backup_user_db.py`，使用 SQLite 在线备份并做完整性检查。不再分别复制正在使用的数据库和 WAL。
+4. 同一个 Session 的 CSRF token 不再在 `/api/auth/me` 时轮换。两个标签页拿到同一枚 token，无效 token 仍然是 `CSRF_INVALID`。
+5. 退出登录只有 HTTP 204 才显示成功。401 回到登录页。403、500 和网络失败留在工作台，不清理当前历史。
+
+### 本轮测试
+
+```text
+python -m unittest discover -s tests -t . -v
+Ran 75 tests in 3.620s
+OK
+退出码 0
+失败 0
+跳过 0
+```
+
+`python -m compileall -q studio app.py tests scripts`、`node --check studio/history_store.js`、四个 `bash -n` 和 `git diff --check` 的退出码都是 0。
+
+这些都是本机自动化结果。104 上的注册、生成、删除后核对 8090，本轮没有执行，不能算作真实环境通过。

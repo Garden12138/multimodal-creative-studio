@@ -1263,11 +1263,22 @@
     await enterStudio();
   }
   async function logout() {
-    await apiFetch('/api/auth/logout', {method:'POST'});
-    csrfToken = '';
-    currentUser = null;
-    resetWorkspaceMemory();
-    showAuth('已退出登录。');
+    let response;
+    try {
+      response = await apiFetch('/api/auth/logout', {method:'POST'});
+    } catch (_error) {
+      setNotice('退出登录失败，请检查网络后重试。', true);
+      return;
+    }
+    if (response.status === 204 || response.status === 401) {
+      csrfToken = '';
+      currentUser = null;
+      resetWorkspaceMemory();
+      showAuth(response.status === 204 ? '已退出登录。' : '登录已失效。');
+      return;
+    }
+    const body = await readJson(response);
+    setNotice(errorText(body, response), true);
   }
   function startTimers() {
     stopTimers();
