@@ -139,11 +139,16 @@
     .notice.error { color:var(--bad); }
     .footer-note { flex:none; text-align:center; font-size:10px; color:#6f757e; padding:0 8px 9px; }
     .auth-screen { min-height:100vh; display:grid; place-items:center; padding:28px 16px; }
-    .auth-card { width:min(440px,100%); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:22px; }
-    .auth-card h2 { margin:0 0 8px; font-size:22px; }
-    .auth-card .auth-copy { margin:0 0 14px; color:var(--sub); font-size:13px; line-height:1.6; }
-    .auth-card label { display:block; margin:10px 0 6px; font-size:12px; color:var(--sub); }
-    .auth-card input { width:100%; background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:10px; padding:10px 12px; }
+    .auth-card { width:min(400px,100%); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:28px 26px 22px; }
+    .auth-card h2 { margin:0 0 6px; font-size:24px; letter-spacing:-.3px; }
+    .auth-card .auth-copy { margin:0 0 20px; color:var(--sub); font-size:13px; line-height:1.6; }
+    .auth-card label { display:block; margin:14px 0 6px; font-size:12px; color:var(--sub); }
+    .auth-card input { width:100%; background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:10px; padding:11px 12px; }
+    .auth-submit { display:block; width:100%; margin-top:18px; min-height:42px; }
+    .auth-switch { margin:16px 0 0; text-align:center; font-size:13px; color:var(--sub); }
+    .auth-switch button { border:0; background:transparent; color:var(--accent); padding:0 0 0 4px; font-weight:650; }
+    .auth-switch button:hover { color:var(--accent-h); }
+    .auth-card .notice { margin:12px 0 0; }
     .auth-actions, .history-actions, .userbox { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .auth-actions { margin-top:14px; }
     .userbox span { font-size:12px; color:#d5d8de; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -184,25 +189,34 @@
 <body>
   <div class="auth-screen" id="auth-screen">
     <div class="auth-card">
-      <h2>登录后继续创作</h2>
-      <p class="auth-copy">图片、视频和音乐历史保存在当前账号下。同一账号在其他浏览器登录后看到的是同一份记录。</p>
-      <form id="login-form">
-        <label for="login-username">用户名</label>
-        <input id="login-username" autocomplete="username" required minlength="3" maxlength="32">
-        <label for="login-password">密码</label>
-        <input id="login-password" type="password" autocomplete="current-password" required minlength="12" maxlength="128">
-        <div class="auth-actions"><button class="generate" type="submit">登录</button></div>
-      </form>
-      <form id="register-form">
-        <label for="register-username">注册用户名</label>
-        <input id="register-username" autocomplete="username" required minlength="3" maxlength="32">
-        <label for="register-display">显示名称（可选）</label>
-        <input id="register-display" autocomplete="nickname" maxlength="64">
-        <label for="register-password">密码</label>
-        <input id="register-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
-        <div class="auth-actions"><button class="generate" type="submit">注册</button></div>
-      </form>
-      <p class="notice" id="auth-notice" role="status"></p>
+      <section id="login-panel">
+        <h2>登录</h2>
+        <p class="auth-copy">使用已有账号进入创作工作台。同一账号在其他浏览器看到的是同一份历史。</p>
+        <form id="login-form">
+          <label for="login-username">用户名</label>
+          <input id="login-username" autocomplete="username" required minlength="3" maxlength="32">
+          <label for="login-password">密码</label>
+          <input id="login-password" type="password" autocomplete="current-password" required minlength="12" maxlength="128">
+          <p class="notice" id="login-notice" role="status"></p>
+          <button class="generate auth-submit" type="submit">登录</button>
+        </form>
+        <p class="auth-switch">还没有账号？<button type="button" id="show-register">注册</button></p>
+      </section>
+      <section id="register-panel" hidden>
+        <h2>注册</h2>
+        <p class="auth-copy">注册成功后会直接登录。历史只属于这个账号。</p>
+        <form id="register-form">
+          <label for="register-username">用户名</label>
+          <input id="register-username" autocomplete="username" required minlength="3" maxlength="32">
+          <label for="register-display">显示名称（可选）</label>
+          <input id="register-display" autocomplete="nickname" maxlength="64">
+          <label for="register-password">密码</label>
+          <input id="register-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+          <p class="notice" id="register-notice" role="status"></p>
+          <button class="generate auth-submit" type="submit">注册</button>
+        </form>
+        <p class="auth-switch">已有账号？<button type="button" id="show-login">返回登录</button></p>
+      </section>
     </div>
   </div>
   <div class="app" id="studio-app" hidden>
@@ -388,13 +402,24 @@
   async function readJson(response) {
     try { return await response.json(); } catch (_error) { return {}; }
   }
-  function showAuth(message, isError=false) {
+  function setAuthNotice(mode, message, isError) {
+    const notice = $(mode === 'register' ? 'register-notice' : 'login-notice');
+    notice.textContent = message || '';
+    notice.className = isError ? 'notice error' : 'notice';
+  }
+  function showAuthPanel(mode) {
+    const register = mode === 'register';
+    $('login-panel').hidden = register;
+    $('register-panel').hidden = !register;
+  }
+  function showAuth(message, isError=false, mode='login') {
     stopTimers();
     refreshToken += 1;
     $('studio-app').hidden = true;
     $('auth-screen').hidden = false;
-    $('auth-notice').textContent = message || '';
-    $('auth-notice').className = isError ? 'notice error' : 'notice';
+    showAuthPanel(mode);
+    setAuthNotice('login', mode === 'login' ? message : '', mode === 'login' && isError);
+    setAuthNotice('register', mode === 'register' ? message : '', mode === 'register' && isError);
   }
   function resetWorkspaceMemory() {
     histories = {image:[], video:[], music:[]};
@@ -1214,7 +1239,7 @@
       body:JSON.stringify({username:$('login-username').value.trim(), password:$('login-password').value})
     });
     const body = await readJson(response);
-    if (!response.ok) { showAuth(errorText(body, response), true); return; }
+    if (!response.ok) { showAuth(errorText(body, response), true, 'login'); return; }
     csrfToken = body.csrf_token;
     currentUser = body.user;
     $('login-password').value = '';
@@ -1231,7 +1256,7 @@
       body:JSON.stringify(payload)
     });
     const body = await readJson(response);
-    if (!response.ok) { showAuth(errorText(body, response), true); return; }
+    if (!response.ok) { showAuth(errorText(body, response), true, 'register'); return; }
     csrfToken = body.csrf_token;
     currentUser = body.user;
     $('register-password').value = '';
@@ -1268,6 +1293,8 @@
   }
   $('login-form').addEventListener('submit', event => { void submitLogin(event); });
   $('register-form').addEventListener('submit', event => { void submitRegister(event); });
+  $('show-register').addEventListener('click', () => { showAuthPanel('register'); setAuthNotice('login', '', false); setAuthNotice('register', '', false); });
+  $('show-login').addEventListener('click', () => { showAuthPanel('login'); setAuthNotice('login', '', false); setAuthNotice('register', '', false); });
   $('logout').addEventListener('click', () => { void logout(); });
   $('clear-workspace').addEventListener('click', () => { void clearWorkspace(); });
   $('clear-all').addEventListener('click', () => { void clearAllHistory(); });
