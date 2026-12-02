@@ -205,7 +205,86 @@ class UserDatabaseTests(unittest.TestCase):
             isolated_backup(corrupt, destination)
         self.assertEqual(destination.read_bytes(), original)
         if os.name == "posix":
-            self.assertEqual(destination.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+
+    def test_missing_source_tightens_an_existing_backup_without_changing_it(self):
+        destination = Path(self.tmp.name) / "backup" / "studio-users.sqlite3"
+        destination.parent.mkdir()
+        destination.write_bytes(b"kept-backup-bytes")
+        directory_mode = destination.parent.stat().st_mode
+        if os.name == "posix":
+            os.chmod(destination, 0o644)
+        missing = Path(self.tmp.name) / "absent.sqlite3"
+        self.assertEqual(isolated_backup(missing, destination), "skipped")
+        self.assertEqual(destination.read_bytes(), b"kept-backup-bytes")
+        self.assertEqual(destination.parent.stat().st_mode, directory_mode)
+        if os.name == "posix":
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+
+    def test_same_path_is_rejected_without_changing_the_database(self):
+        self.path.parent.mkdir(parents=True)
+        source = sqlite3.connect(self.path)
+        source.execute("CREATE TABLE notes(body TEXT)")
+        source.execute("INSERT INTO notes(body) VALUES ('original')")
+        source.commit()
+        source.close()
+        before = self.path.read_bytes()
+        mode = self.path.stat().st_mode if os.name == "posix" else None
+        with self.assertRaises(ValueError):
+            isolated_backup(self.path, self.path)
+        self.assertEqual(self.path.read_bytes(), before)
+        if mode is not None:
+            self.assertEqual(self.path.stat().st_mode, mode)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "backup_user_db.py"),
+                "--source",
+                str(self.path),
+                "--dest",
+                str(self.path),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("backup_state=failed", result.stderr)
+        self.assertNotIn("backup_state=ok", result.stdout)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_aliases_are_rejected_without_replacing_the_database(self):
+        if os.name != "posix":
+            self.skipTest("hard links and symbolic links are checked on POSIX")
+        self.path.parent.mkdir(parents=True)
+        source = sqlite3.connect(self.path)
+        source.execute("CREATE TABLE notes(body TEXT)")
+        source.execute("INSERT INTO notes(body) VALUES ('original')")
+        source.commit()
+        source.close()
+        before = self.path.read_bytes()
+        mode = self.path.stat().st_mode
+        hardlink = self.path.with_name("users-hardlink.sqlite3")
+        try:
+            os.link(self.path, hardlink)
+        except OSError as exc:
+            self.skipTest(f"this filesystem cannot create a hard link: {exc}")
+        with self.assertRaises(ValueError):
+            isolated_backup(self.path, hardlink)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(self.path.stat().st_mode, mode)
+        self.assertEqual(hardlink.stat().st_ino, self.path.stat().st_ino)
+        other = self.path.with_name("other-backup.sqlite3")
+        other.write_bytes(b"other-backup")
+        os.chmod(other, 0o644)
+        link = self.path.with_name("backup-link.sqlite3")
+        os.symlink(other, link)
+        with self.assertRaises(ValueError):
+            isolated_backup(self.path, link)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(other.read_bytes(), b"other-backup")
+        self.assertEqual(other.stat().st_mode & 0o777, 0o644)
+        self.assertTrue(link.is_symlink())
 
     def test_backup_script_runs_without_third_party_packages(self):
         self.path.parent.mkdir(parents=True)
