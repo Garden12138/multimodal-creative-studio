@@ -74,7 +74,7 @@ git pull --ff-only origin feature/user-auth-history
 git rev-parse HEAD
 ```
 
-部署前在服务器上记录状态，并用 SQLite 在线备份复制用户库。不要把正在使用的数据库文件和 WAL 文件分别 `cp` 出来。Studio 可以继续运行，备份脚本会生成一个一致的快照。源库不存在时脚本跳过，首次部署不会因此失败。
+部署前在服务器上记录状态，并用 SQLite 在线备份复制用户库。不要把正在使用的数据库文件和 WAL 文件分别 `cp` 出来。Studio 可以继续运行，备份脚本会生成一个一致的快照。这个脚本只使用 Python 标准库，不导入 Argon2，所以可以在安装 `argon2-cffi` 之前执行。源库不存在时脚本跳过，首次部署不会因此失败。
 
 ```bash
 BACKUP="$HOME/studio-backups/auth-history-$(date +%Y%m%d%H%M%S)"

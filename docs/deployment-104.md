@@ -12,6 +12,24 @@
 
 Inference API 的 `INFERENCE_PUBLIC_BASE_URL` 可以仍是 `http://192.168.10.104:8090`。Studio 的 `INFERENCE_API_BASE_URL` 使用 `http://127.0.0.1:8090`。视频签名 URL 上的局域网地址会被改写到本机 8090，签名查询保持不变。
 
+## 当前部署入口（V3.1）
+
+现在要部署的是用户认证与个人历史。只执行下面这一组检出命令，然后再按 `docs/user-auth-and-history.md` 备份、补 `.env`、安装依赖并只重启 8088。
+
+```bash
+cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/user-auth-history
+git pull --ff-only origin feature/user-auth-history
+git rev-parse HEAD
+```
+
+不要停止或重启 8090、8189、8190，不要恢复 8089。后文出现的 `feature/inference-api-integration` 和 `feature/music3-integration` 都是历史部署记录，不是当前版本的检出目标。
+
+## 历史记录：Inference API 集成部署
+
+以下步骤是接入 Inference API 时的记录，不是 V3.1 当前部署步骤。
+
 ## 部署 Studio
 
 这次只替换 8088 上的 Studio。下面每一步都在 `~/ai-services/multimodal-creative-studio` 执行。不要使用 Miniconda base 的 `python3`，也不要使用仓库里的旧 `.venv`。Studio 用原来的 Conda 环境 `h3-video-studio`。
@@ -209,7 +227,9 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8089/v2/health
 
 如果 Studio 页面也要退回旧实现，在 Studio 目录切回部署前的提交再执行 `./scripts/start.sh`。不要删除 `h3-minimax-native-v2` 目录。
 
-## Music3 升级
+## 历史记录：Music3 升级
+
+下面两节，以及其中的 `feature/music3-integration` 命令，是 Music3 上线时的记录，不是 V3.1 当前部署步骤。
 
 这一节是操作手册。2026-12-01 的 104 页面验收已经完成，证据在 `docs/reports/studio-v3-final-acceptance-2026-12-01.md`。升级时先核对实际 SHA，再执行下面的命令。不要在未核对 SHA 时猜测提交。
 

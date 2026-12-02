@@ -104,9 +104,14 @@ class AccountStore:
             return CurrentUser(row["user_id"], row["username"], row["display_name"], row["session_id"])
 
     def current_csrf(self, session_id: str) -> str | None:
-        """Return the CSRF token minted with this session. Repeat calls do not replace it."""
+        """Return this session's CSRF token, creating it once if a migrated row has none."""
         now = self._stamp()
-        with self._connect() as conn:
+        conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 30000")
+            conn.execute("PRAGMA foreign_keys = ON")
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 """
                 SELECT csrf_token FROM sessions
@@ -115,15 +120,36 @@ class AccountStore:
                 (session_id, now),
             ).fetchone()
             if row is None:
+                conn.execute("ROLLBACK")
                 return None
             if row["csrf_token"]:
+                conn.execute("COMMIT")
                 return row["csrf_token"]
             raw = secrets.token_urlsafe(32)
             conn.execute(
-                "UPDATE sessions SET csrf_token = ?, csrf_token_hash = ? WHERE id = ?",
-                (raw, _digest(raw), session_id),
+                """
+                UPDATE sessions
+                SET csrf_token = ?, csrf_token_hash = ?
+                WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+                  AND (csrf_token IS NULL OR csrf_token = '')
+                """,
+                (raw, _digest(raw), session_id, now),
             )
-            return raw
+            conn.execute("COMMIT")
+            stored = conn.execute(
+                "SELECT csrf_token FROM sessions WHERE id = ?",
+                (session_id,),
+            ).fetchone()
+            return stored["csrf_token"] if stored and stored["csrf_token"] else raw
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass
+            raise
+        finally:
+            conn.close()
+            restrict_sqlite_files(self.path)
 
     def csrf_matches(self, session_id: str, raw_csrf: str) -> bool:
         if not raw_csrf:
@@ -411,27 +437,10 @@ def _create_private_file(path: Path) -> None:
 
 
 def backup_database(source: Path, destination: Path) -> str:
-    """Copy a live user database with the SQLite online backup API.
+    """Compatibility wrapper. Operators run scripts/backup_user_db.py instead."""
+    from studio.sqlite_backup import backup_database as snapshot
 
-    Returns ``skipped`` when the source file is absent, otherwise ``ok``.
-    The destination is one consistent file, mode 600 on POSIX.
-    """
-    if not source.is_file():
-        return "skipped"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    _create_private_file(destination)
-    source_conn = sqlite3.connect(source, timeout=5)
-    dest_conn = sqlite3.connect(destination, timeout=5)
-    try:
-        source_conn.backup(dest_conn)
-        checked = dest_conn.execute("PRAGMA integrity_check").fetchone()
-        if checked is None or checked[0] != "ok":
-            raise RuntimeError("backup integrity check failed")
-    finally:
-        dest_conn.close()
-        source_conn.close()
-    restrict_sqlite_files(destination)
-    return "ok"
+    return snapshot(source, destination)
 
 
 def _digest(raw: str) -> str:

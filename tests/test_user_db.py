@@ -5,10 +5,12 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
 from studio.accounts import AccountStore, backup_database
+from studio.sqlite_backup import backup_database as isolated_backup
 
 ROOT = Path(__file__).resolve().parents[1]
 PASSWORD = "correct-horse-1"
@@ -102,6 +104,137 @@ class UserDatabaseTests(unittest.TestCase):
         self.assertFalse(destination.exists())
 
     def test_legacy_session_schema_gains_a_stable_csrf_column(self):
+        store = self._legacy_store()
+        before = sqlite3.connect(self.path)
+        try:
+            self.assertIsNone(before.execute("SELECT csrf_token FROM sessions WHERE id = 'session-1'").fetchone()[0])
+            self.assertEqual(before.execute("SELECT username FROM users").fetchone()[0], "legacy")
+        finally:
+            before.close()
+        first = store.current_csrf("session-1")
+        self.assertTrue(first)
+        self.assertEqual(store.current_csrf("session-1"), first)
+        self.assertTrue(store.csrf_matches("session-1", first))
+        self.assertFalse(store.csrf_matches("session-1", "not-the-token"))
+
+    def test_legacy_null_csrf_is_initialized_once_under_contention(self):
+        store = self._legacy_store()
+        barrier = threading.Barrier(8)
+        found = []
+        errors = []
+        lock = threading.Lock()
+
+        def worker():
+            try:
+                barrier.wait(timeout=5)
+                token = store.current_csrf("session-1")
+            except Exception as exc:
+                with lock:
+                    errors.append(repr(exc))
+                return
+            with lock:
+                found.append(token)
+
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(found), 8)
+        self.assertTrue(found[0])
+        self.assertEqual(set(found), {found[0]})
+        checked = sqlite3.connect(self.path)
+        try:
+            rows = checked.execute("SELECT csrf_token, csrf_token_hash FROM sessions WHERE id = 'session-1'").fetchall()
+        finally:
+            checked.close()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][0], found[0])
+        self.assertTrue(store.csrf_matches("session-1", found[0]))
+        self.assertFalse(store.csrf_matches("session-1", "not-the-token"))
+
+    def test_wal_backup_stays_consistent_and_source_remains_usable(self):
+        self.path.parent.mkdir(parents=True)
+        source = sqlite3.connect(self.path)
+        source.execute("PRAGMA journal_mode=WAL")
+        source.execute("CREATE TABLE notes(id INTEGER PRIMARY KEY, body TEXT)")
+        source.execute("INSERT INTO notes(body) VALUES ('before')")
+        source.commit()
+        destination = Path(self.tmp.name) / "backup" / "studio-users.sqlite3"
+        parent_mode = None
+        destination.parent.mkdir(parents=True)
+        parent_mode = destination.parent.stat().st_mode
+        destination.write_bytes(b"replace-me")
+        if os.name == "posix":
+            os.chmod(destination, 0o644)
+        self.assertEqual(isolated_backup(self.path, destination), "ok")
+        source.execute("INSERT INTO notes(body) VALUES ('after')")
+        source.commit()
+        source.close()
+        if os.name == "posix":
+            self._assert_private(destination)
+            self.assertEqual(destination.parent.stat().st_mode, parent_mode)
+        copied = sqlite3.connect(destination)
+        try:
+            self.assertEqual(copied.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual([row[0] for row in copied.execute("SELECT body FROM notes")], ["before"])
+        finally:
+            copied.close()
+        live = sqlite3.connect(self.path)
+        try:
+            self.assertEqual([row[0] for row in live.execute("SELECT body FROM notes ORDER BY id")], ["before", "after"])
+        finally:
+            live.close()
+
+    def test_failed_backup_does_not_replace_a_valid_snapshot(self):
+        self.path.parent.mkdir(parents=True)
+        source = sqlite3.connect(self.path)
+        source.execute("CREATE TABLE notes(body TEXT)")
+        source.execute("INSERT INTO notes(body) VALUES ('kept')")
+        source.commit()
+        source.close()
+        destination = Path(self.tmp.name) / "backup" / "studio-users.sqlite3"
+        self.assertEqual(isolated_backup(self.path, destination), "ok")
+        original = destination.read_bytes()
+        if os.name == "posix":
+            os.chmod(destination, 0o644)
+        corrupt = Path(self.tmp.name) / "corrupt.sqlite3"
+        corrupt.write_bytes(b"this is not a database")
+        with self.assertRaises(sqlite3.DatabaseError):
+            isolated_backup(corrupt, destination)
+        self.assertEqual(destination.read_bytes(), original)
+        if os.name == "posix":
+            self.assertEqual(destination.stat().st_mode & 0o777, 0o644)
+
+    def test_backup_script_runs_without_third_party_packages(self):
+        self.path.parent.mkdir(parents=True)
+        source = sqlite3.connect(self.path)
+        source.execute("CREATE TABLE notes(body TEXT)")
+        source.execute("INSERT INTO notes(body) VALUES ('isolated')")
+        source.commit()
+        source.close()
+        destination = Path(self.tmp.name) / "backup" / "studio-users.sqlite3"
+        result = subprocess.run(
+            [sys.executable, "-S", str(ROOT / "scripts" / "backup_user_db.py"), "--source", str(self.path), "--dest", str(destination)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("backup_state=ok", result.stdout)
+        self.assertNotIn("argon2", result.stderr.lower())
+        copied = sqlite3.connect(destination)
+        try:
+            self.assertEqual(copied.execute("SELECT body FROM notes").fetchone()[0], "isolated")
+        finally:
+            copied.close()
+        script = (ROOT / "scripts" / "backup_user_db.py").read_text(encoding="utf-8")
+        module = (ROOT / "studio" / "sqlite_backup.py").read_text(encoding="utf-8")
+        self.assertNotIn("studio.accounts", script)
+        self.assertNotIn("argon2", script + module)
+
+    def _legacy_store(self) -> AccountStore:
         self.path.parent.mkdir(parents=True)
         conn = sqlite3.connect(self.path)
         conn.execute(
@@ -127,6 +260,12 @@ class UserDatabaseTests(unittest.TestCase):
         )
         conn.execute(
             """
+            INSERT INTO users (id, username, display_name, password_hash, created_at, disabled_at)
+            VALUES ('user-1', 'legacy', 'Legacy', 'stored-hash', '2026-12-02T00:00:00Z', NULL)
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE sessions (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -139,13 +278,20 @@ class UserDatabaseTests(unittest.TestCase):
             )
             """
         )
+        conn.execute(
+            """
+            INSERT INTO sessions (
+                id, user_id, token_hash, csrf_token_hash, created_at, expires_at, last_seen_at, revoked_at
+            ) VALUES (
+                'session-1', 'user-1', ?, ?, '2026-12-02T00:00:00Z', '2099-01-01T00:00:00Z',
+                '2026-12-02T00:00:00Z', NULL
+            )
+            """,
+            ("a" * 64, "b" * 64),
+        )
         conn.commit()
         conn.close()
-        store = AccountStore(self.path)
-        created = store.register("alice", PASSWORD, "Alice")
-        first = created[2]
-        self.assertEqual(store.current_csrf(created[0].session_id), first)
-        self.assertEqual(store.current_csrf(created[0].session_id), first)
+        return AccountStore(self.path)
 
     def _hold_sidecars(self):
         holder = sqlite3.connect(self.path, timeout=5)

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from studio.accounts import backup_database
+from studio.sqlite_backup import backup_database
 
 
 def main() -> int:
@@ -23,7 +23,11 @@ def main() -> int:
     parser.add_argument("--source", required=True)
     parser.add_argument("--dest", required=True)
     args = parser.parse_args()
-    state = backup_database(Path(args.source), Path(args.dest))
+    try:
+        state = backup_database(Path(args.source), Path(args.dest))
+    except Exception:
+        print("backup_state=failed", file=sys.stderr)
+        return 1
     print(f"backup_state={state}")
     return 0
 

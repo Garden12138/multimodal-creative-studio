@@ -349,7 +349,7 @@ class ApiTests(unittest.TestCase):
             if "sqlite" in text:
                 sqlite_files.append(path.name)
         self.assertEqual(offenders, [])
-        self.assertEqual(sqlite_files, ["accounts.py"])
+        self.assertEqual(set(sqlite_files), {"accounts.py", "sqlite_backup.py"})
 
 
 if __name__ == "__main__":
