@@ -12,6 +12,24 @@
 
 Inference API 的 `INFERENCE_PUBLIC_BASE_URL` 可以仍是 `http://192.168.10.104:8090`。Studio 的 `INFERENCE_API_BASE_URL` 使用 `http://127.0.0.1:8090`。视频签名 URL 上的局域网地址会被改写到本机 8090，签名查询保持不变。
 
+## 当前部署入口（V3.1）
+
+现在要部署的是用户认证与个人历史。只执行下面这一组检出命令，然后再按 `docs/user-auth-and-history.md` 备份、补 `.env`、安装依赖并只重启 8088。
+
+```bash
+cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/user-auth-history
+git pull --ff-only origin feature/user-auth-history
+git rev-parse HEAD
+```
+
+不要停止或重启 8090、8189、8190，不要恢复 8089。后文出现的 `feature/inference-api-integration` 和 `feature/music3-integration` 都是历史部署记录，不是当前版本的检出目标。
+
+## 历史记录：Inference API 集成部署
+
+以下步骤是接入 Inference API 时的记录，不是 V3.1 当前部署步骤。
+
 ## 部署 Studio
 
 这次只替换 8088 上的 Studio。下面每一步都在 `~/ai-services/multimodal-creative-studio` 执行。不要使用 Miniconda base 的 `python3`，也不要使用仓库里的旧 `.venv`。Studio 用原来的 Conda 环境 `h3-video-studio`。
@@ -209,7 +227,9 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8089/v2/health
 
 如果 Studio 页面也要退回旧实现，在 Studio 目录切回部署前的提交再执行 `./scripts/start.sh`。不要删除 `h3-minimax-native-v2` 目录。
 
-## Music3 升级
+## 历史记录：Music3 升级
+
+下面两节，以及其中的 `feature/music3-integration` 命令，是 Music3 上线时的记录，不是 V3.1 当前部署步骤。
 
 这一节是操作手册。2026-12-01 的 104 页面验收已经完成，证据在 `docs/reports/studio-v3-final-acceptance-2026-12-01.md`。升级时先核对实际 SHA，再执行下面的命令。不要在未核对 SHA 时猜测提交。
 
@@ -306,3 +326,30 @@ curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
 6. 同一次点击只产生一个 8090 任务。失败或“提交状态不确定”时不要再点一次，除非确实要新建另一个任务。
 7. 音乐模式使用曲风描述，歌词可选。先用 15 秒做页面验收。超过 60 秒的最大时长尚未作为 Studio 真机能力验收，不要把它当成已测时长。
 8. 音乐任务生成中刷新页面，应恢复同一个任务编号，不应自动再创建。完成后用页面播放、暂停、拖动和下载。下载响应应为 `audio/mpeg`。
+
+## 用户认证与个人历史
+
+这一步仍然只替换 8088 上的 Studio。不要停止或重启 8090、8189、8190，不要恢复 8089，也不要删除推理任务或生成文件。上面的 Inference API 和 Music3 步骤是当时的部署记录，不要拿来覆盖这次分支。
+
+当前 V3.1 先把代码对齐到 `feature/user-auth-history`：
+
+```bash
+cd ~/ai-services/multimodal-creative-studio
+git fetch origin
+git switch feature/user-auth-history
+git pull --ff-only origin feature/user-auth-history
+git rev-parse HEAD
+```
+
+然后按 `docs/user-auth-and-history.md` 做在线备份、补 `.env`、安装 `argon2-cffi`、跑测试并只重启 8088。部署时只给现有 `.env` 补上下面这些键，不要覆盖 `INFERENCE_API_KEY`：
+
+```dotenv
+STUDIO_REGISTRATION_ENABLED=true
+STUDIO_USER_DB_PATH=/home/bj-ai/ai-services/multimodal-creative-studio/data/studio-users.sqlite3
+STUDIO_SESSION_TTL_SECONDS=604800
+STUDIO_COOKIE_SECURE=false
+```
+
+当前是内网 HTTP，`STUDIO_COOKIE_SECURE` 必须保持 `false`。改成 HTTPS 之后再设为 `true`。
+
+员工浏览器里的旧历史不会自动绑到第一个登录的人。登录后页面会询问是否导入。确认之前不要清空 `localStorage`。删除 Studio 历史不会删除 8090 里的任务。

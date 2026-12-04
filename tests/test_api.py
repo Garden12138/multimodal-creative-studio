@@ -7,14 +7,13 @@ import unittest
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi.testclient import TestClient
-
 from studio.app_factory import create_app
 from studio.config import Settings
 from tests.helpers import (
     ASSET_ID,
     SIGNATURE,
     TASK_ID,
+    StudioClient,
     make_settings,
     png_bytes,
     route_transport,
@@ -54,7 +53,7 @@ class ApiTests(unittest.TestCase):
     def client_for(self, routes):
         self.transport = route_transport(routes)
         app = create_app(self.settings, self.transport)
-        return TestClient(app)
+        return StudioClient(app)
 
     def test_image_generation_proxies_preview_and_download_without_saving_a_copy(self):
         png = png_bytes()
@@ -92,7 +91,9 @@ class ApiTests(unittest.TestCase):
                 f"/v1/files/{ASSET_ID}",
             ],
         )
-        self.assertFalse(any(path.is_file() for path in Path(self.tmp.name).rglob("*")))
+        database_names = {"studio-users.sqlite3", "studio-users.sqlite3-wal", "studio-users.sqlite3-shm"}
+        copied = [path for path in Path(self.tmp.name).rglob("*") if path.is_file() and path.name not in database_names]
+        self.assertEqual(copied, [])
 
     def test_video_modes_each_create_one_upstream_task(self):
         created_payloads = []
@@ -336,15 +337,19 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("native-secret", rendered)
 
     def test_studio_package_no_longer_references_retired_backends(self):
-        banned = ("8189", "8190", "8089", "comfyui", "sqlite", "providerregistry", "video_native", "comfy_url", "tasks.db")
+        banned = ("8189", "8190", "8089", "comfyui", "providerregistry", "video_native", "comfy_url", "tasks.db")
         root = Path(__file__).resolve().parents[1] / "studio"
         offenders = []
+        sqlite_files = []
         for path in root.rglob("*.py"):
             text = path.read_text(encoding="utf-8").lower()
             for word in banned:
                 if word in text:
                     offenders.append(f"{path.name}:{word}")
+            if "sqlite" in text:
+                sqlite_files.append(path.name)
         self.assertEqual(offenders, [])
+        self.assertEqual(set(sqlite_files), {"accounts.py", "sqlite_backup.py"})
 
 
 if __name__ == "__main__":

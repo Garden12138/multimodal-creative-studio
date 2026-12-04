@@ -165,6 +165,39 @@ console.log(JSON.stringify({
         self.assertEqual(report["legacy"], "{")
         self.assertIsNone(report["marked"])
 
+    def test_failed_account_import_does_not_mark_or_clear_legacy(self):
+        report = run_store(
+            r"""
+const storage = {
+  data: {[StudioHistory.LEGACY_HISTORY_KEY]: '[{"task_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","media_type":"image","mode":"t2i","prompt":"lake","created_at":"2026-11-16T00:00:00Z"}]'},
+  getItem(key) { return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null; },
+  setItem(key, value) { this.data[key] = String(value); },
+  removeItem(key) { delete this.data[key]; }
+};
+const before = storage.getItem(StudioHistory.LEGACY_HISTORY_KEY);
+const failed = StudioHistory.rememberAccountImport(storage, {ok:false, browser_id:'x', user_id:'y'});
+const markAfterFailure = storage.getItem(StudioHistory.ACCOUNT_IMPORT_MARK);
+const saved = StudioHistory.rememberAccountImport(storage, {
+  ok:true,
+  browser_id:'11111111-1111-4111-8111-111111111111',
+  user_id:'user-1',
+  imported_at:'2026-12-02T00:00:00Z'
+});
+console.log(JSON.stringify({
+  failed: failed.saved,
+  markAfterFailure: markAfterFailure,
+  saved: saved.saved,
+  legacy: storage.getItem(StudioHistory.LEGACY_HISTORY_KEY) === before,
+  mark: storage.getItem(StudioHistory.ACCOUNT_IMPORT_MARK)
+}));
+"""
+        )
+        self.assertFalse(report["failed"])
+        self.assertIsNone(report["markAfterFailure"])
+        self.assertTrue(report["saved"])
+        self.assertTrue(report["legacy"])
+        self.assertIn("user-1", report["mark"])
+
 
 if __name__ == "__main__":
     unittest.main()

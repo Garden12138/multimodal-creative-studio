@@ -32,10 +32,11 @@ Studio 不请求 `:8189`、`:8190`、`:8191` 或旧的 `:8089`。音乐也只经
 - `studio/inference_client.py`：按 multimodal-inference-api 创建和查询图片、视频、音乐任务，并校验下载地址。
 - `studio/validation.py`：提示词、分辨率、参考图和音乐请求校验。
 - `studio/api/routes.py`：上表中的页面接口。音乐文件在这里做单段 Range 切片。
-- `index.html`：图片、视频、音乐共用纵向对话页。每种模态只显示自己的记录，音乐结果卡内嵌音频播放器。
-- `studio/history_store.js`：把旧的 `studio.v2.history` 拆到三个 `studio.v3.history.*` 键，每种保留 30 条。
+- `index.html`：未登录时是注册/登录页。登录后仍是图片、视频、音乐共用的纵向对话页。每种模态只显示当前用户自己的记录，音乐结果卡内嵌音频播放器。
+- `studio/accounts.py`：Studio 自己的用户、Session 和历史关联库。它不保存媒体文件，也不是推理任务库。
+- `studio/history_store.js`：只负责读出浏览器里尚未绑定账号的旧记录。新任务不再写入这些键。
 
-没有任务数据库，也没有后台 worker。一次页面提交只向 8090 发一次创建请求。`needs_review` 后页面停止轮询，不会自动再创建。
+没有后台 worker，也没有第二套推理队列。一次页面提交只向 8090 发一次创建请求。`needs_review` 后页面停止轮询，不会自动再创建。删除历史只删 Studio 关联行。
 
 ## 状态
 

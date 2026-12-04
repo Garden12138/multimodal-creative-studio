@@ -138,6 +138,24 @@
     .notice:empty { display:none; }
     .notice.error { color:var(--bad); }
     .footer-note { flex:none; text-align:center; font-size:10px; color:#6f757e; padding:0 8px 9px; }
+    .auth-screen { min-height:100vh; display:grid; place-items:center; padding:28px 16px; }
+    .auth-card { width:min(400px,100%); background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:28px 26px 22px; }
+    .auth-card h2 { margin:0 0 6px; font-size:24px; letter-spacing:-.3px; }
+    .auth-card .auth-copy { margin:0 0 20px; color:var(--sub); font-size:13px; line-height:1.6; }
+    .auth-card label { display:block; margin:14px 0 6px; font-size:12px; color:var(--sub); }
+    .auth-card input { width:100%; background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:10px; padding:11px 12px; }
+    .auth-submit { display:block; width:100%; margin-top:18px; min-height:42px; }
+    .auth-switch { margin:16px 0 0; text-align:center; font-size:13px; color:var(--sub); }
+    .auth-switch button { border:0; background:transparent; color:var(--accent); padding:0 0 0 4px; font-weight:650; }
+    .auth-switch button:hover { color:var(--accent-h); }
+    .auth-card .notice { margin:12px 0 0; }
+    .auth-actions, .history-actions, .userbox { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .auth-actions { margin-top:14px; }
+    .userbox span { font-size:12px; color:#d5d8de; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .text-button, .danger-button { border:1px solid #404650; background:transparent; color:#e7e9ec; border-radius:9px; padding:7px 10px; font-size:12px; }
+    .danger-button { border-color:#6a3d40; color:#ffd0cc; }
+    .import-banner { margin:12px 0 0; border:1px solid #52604f; background:#1d261f; border-radius:12px; padding:12px; }
+    .import-banner p { margin:0 0 10px; color:#d5e4d2; font-size:13px; line-height:1.6; }
     @media (max-width:700px) {
       .header,.shell { width:calc(100% - 28px); }
       .header { padding:16px 0 14px; flex-wrap:wrap; align-items:flex-start; }
@@ -169,15 +187,60 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <section id="login-panel">
+        <h2>登录</h2>
+        <p class="auth-copy">使用已有账号进入创作工作台。同一账号在其他浏览器看到的是同一份历史。</p>
+        <form id="login-form">
+          <label for="login-username">用户名</label>
+          <input id="login-username" autocomplete="username" required minlength="3" maxlength="32">
+          <label for="login-password">密码</label>
+          <input id="login-password" type="password" autocomplete="current-password" required minlength="12" maxlength="128">
+          <p class="notice" id="login-notice" role="status"></p>
+          <button class="generate auth-submit" type="submit">登录</button>
+        </form>
+        <p class="auth-switch">还没有账号？<button type="button" id="show-register">注册</button></p>
+      </section>
+      <section id="register-panel" hidden>
+        <h2>注册</h2>
+        <p class="auth-copy">注册成功后会直接登录。历史只属于这个账号。</p>
+        <form id="register-form">
+          <label for="register-username">用户名</label>
+          <input id="register-username" autocomplete="username" required minlength="3" maxlength="32">
+          <label for="register-display">显示名称（可选）</label>
+          <input id="register-display" autocomplete="nickname" maxlength="64">
+          <label for="register-password">密码</label>
+          <input id="register-password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+          <p class="notice" id="register-notice" role="status"></p>
+          <button class="generate auth-submit" type="submit">注册</button>
+        </form>
+        <p class="auth-switch">已有账号？<button type="button" id="show-login">返回登录</button></p>
+      </section>
+    </div>
+  </div>
+  <div class="app" id="studio-app" hidden>
     <header class="header">
       <div class="brand"><div class="logo" aria-hidden="true">✳</div><div><h1>Multimodal Creative Studio</h1><p class="subtitle">本地图片、视频与音乐 · 对话式创作工作台</p></div></div>
       <div class="header-right">
         <div class="health" id="health" aria-live="polite"><span class="health-dot"></span><span id="health-text">模型服务检查中</span></div>
-        <span class="record-count" id="record-count">最近 0 条记录</span>
+        <div class="history-actions">
+          <span class="record-count" id="record-count">当前 0 条记录</span>
+          <button type="button" class="text-button" id="load-more" hidden>加载更早记录</button>
+          <button type="button" class="text-button" id="clear-workspace">清空当前工作区</button>
+          <button type="button" class="danger-button" id="clear-all">清空全部历史</button>
+        </div>
+        <div class="userbox"><span id="user-label"></span><button type="button" class="text-button" id="logout">退出登录</button></div>
       </div>
     </header>
     <main class="shell">
+      <div class="import-banner" id="import-banner" hidden>
+        <p>当前浏览器存在尚未绑定账号的旧历史。确认导入后，这些记录将归属当前登录账号，并在该账号的其他浏览器显示。请确认它们确实属于你。已被每种 30 条上限挤掉的记录无法恢复。</p>
+        <div class="auth-actions">
+          <button type="button" class="generate" id="import-confirm">导入到当前账号</button>
+          <button type="button" class="text-button" id="import-skip">暂不导入</button>
+        </div>
+      </div>
       <div class="conversation">
       <section class="thread" id="thread" aria-label="生成对话记录" aria-live="off">
         <div class="intro" id="intro"><div><span class="intro-symbol">✳</span><h2 id="intro-title">把想象变成画面</h2><p id="intro-copy">选择图片、视频或音乐，描述想要的内容。<br>图片支持 1024×1024 与 2048×2048；视频支持文生、图生和首末帧。<br>音乐填写曲风，歌词可以留空。</p><small id="intro-note">三种创作分别保留历史 · 刷新后继续查询</small></div></div>
@@ -262,6 +325,12 @@
   let mediaType = 'video';
   let sending = false;
   let refreshToken = 0;
+  let csrfToken = '';
+  let currentUser = null;
+  let pollTimer = 0;
+  let healthTimer = 0;
+  let importItems = [];
+  let importBrowserId = '';
   const rendered = new Map();
   const live = new Map();
   const uploadPreviews = {first:null, last:null};
@@ -272,8 +341,8 @@
     video: {prompt:'', mode:'t2v'},
     music: {prompt:'', lyrics:'', shortcut:'15', custom:'', seed:''}
   };
-  const loaded = StudioHistory.migrateStoredHistories(localStorage);
-  const histories = loaded.histories || {image:[], video:[], music:[]};
+  let histories = {image:[], video:[], music:[]};
+  let historyMore = {image:false, video:false, music:false};
 
   function element(tag, cls, text) {
     const node = document.createElement(tag);
@@ -308,15 +377,123 @@
   function labelFor(task) {
     return `${MEDIA_NAME[task.media_type] || task.media_type} · ${MODE_NAME[task.mode] || task.mode}`;
   }
-  function persistModality(kind) {
-    localStorage.setItem(StudioHistory.HISTORY_KEYS[kind], JSON.stringify(StudioHistory.persistedHistory(histories[kind])));
+  async function apiFetch(url, options, retried) {
+    const opts = Object.assign({}, options || {});
+    const headers = Object.assign({}, opts.headers || {});
+    const method = String(opts.method || 'GET').toUpperCase();
+    if ((method === 'POST' || method === 'DELETE') && csrfToken) headers['X-CSRF-Token'] = csrfToken;
+    opts.headers = headers;
+    opts.cache = 'no-store';
+    const response = await fetch(url, opts);
+    if (!retried && response.status === 403) {
+      let body = {};
+      try { body = await response.clone().json(); } catch (_error) { body = {}; }
+      if (body && body.error && body.error.code === 'CSRF_INVALID') {
+        const me = await fetch('/api/auth/me', {cache:'no-store'});
+        if (me.ok) {
+          const fresh = await me.json();
+          csrfToken = fresh.csrf_token || '';
+          return apiFetch(url, options, true);
+        }
+      }
+    }
+    return response;
   }
-  function rememberTask(record) {
-    const kind = record.media_type;
-    const list = histories[kind].filter(item => item.task_id !== record.task_id);
-    list.push(record);
-    histories[kind] = list.slice(-30);
-    persistModality(kind);
+  async function readJson(response) {
+    try { return await response.json(); } catch (_error) { return {}; }
+  }
+  function setAuthNotice(mode, message, isError) {
+    const notice = $(mode === 'register' ? 'register-notice' : 'login-notice');
+    notice.textContent = message || '';
+    notice.className = isError ? 'notice error' : 'notice';
+  }
+  function showAuthPanel(mode) {
+    const register = mode === 'register';
+    $('login-panel').hidden = register;
+    $('register-panel').hidden = !register;
+  }
+  function showAuth(message, isError=false, mode='login') {
+    stopTimers();
+    refreshToken += 1;
+    $('studio-app').hidden = true;
+    $('auth-screen').hidden = false;
+    showAuthPanel(mode);
+    setAuthNotice('login', mode === 'login' ? message : '', mode === 'login' && isError);
+    setAuthNotice('register', mode === 'register' ? message : '', mode === 'register' && isError);
+  }
+  function resetWorkspaceMemory() {
+    histories = {image:[], video:[], music:[]};
+    historyMore = {image:false, video:false, music:false};
+    live.clear();
+    for (const entry of rendered.values()) entry.turn.remove();
+    rendered.clear();
+    for (const photos of localAttachmentPreviews.values()) {
+      for (const photo of photos) URL.revokeObjectURL(photo.url);
+    }
+    localAttachmentPreviews.clear();
+    for (const kind of ['first', 'last']) {
+      if (uploadPreviews[kind]) URL.revokeObjectURL(uploadPreviews[kind]);
+      uploadPreviews[kind] = null;
+      $(kind).value = '';
+      updateUpload(kind);
+    }
+    drafts.image = {prompt:'', resolution:'1024x1024'};
+    drafts.video = {prompt:'', mode:'t2v'};
+    drafts.music = {prompt:'', lyrics:'', shortcut:'15', custom:'', seed:''};
+    $('prompt').value = '';
+    $('lyrics').value = '';
+    $('seed').value = '';
+    $('custom-duration').value = '';
+    setNotice('');
+  }
+  function fromServer(item) {
+    const params = item.params || {};
+    return {
+      task_id: item.task_id,
+      media_type: item.media_type,
+      mode: item.mode,
+      prompt: item.prompt,
+      size: typeof params.size === 'string' ? params.size : '',
+      duration: item.media_type === 'video' ? 5 : null,
+      lyrics: typeof params.lyrics === 'string' ? params.lyrics : '',
+      max_duration: typeof params.max_duration === 'number' ? params.max_duration : null,
+      seed: typeof params.seed === 'string' ? params.seed : null,
+      created_at: item.created_at
+    };
+  }
+  async function loadModality(kind, append) {
+    const offset = append ? histories[kind].length : 0;
+    const response = await apiFetch(`/api/history?media_type=${encodeURIComponent(kind)}&limit=30&offset=${offset}`);
+    if (response.status === 401) { showAuth('请先登录。', true); return; }
+    const body = await readJson(response);
+    if (!response.ok) throw new Error(errorText(body, response));
+    const items = (body.items || []).map(fromServer);
+    histories[kind] = append ? histories[kind].concat(items) : items;
+    historyMore[kind] = Boolean(body.has_more);
+  }
+  async function loadHistories() {
+    for (const kind of MODALITIES) await loadModality(kind, false);
+    paintCurrent(false);
+  }
+  function refreshLoadMore() {
+    $('load-more').hidden = !historyMore[mediaType];
+  }
+  function importPayload(item) {
+    const payload = {
+      task_id: item.task_id,
+      media_type: item.media_type,
+      mode: item.mode,
+      prompt: item.prompt,
+      created_at: item.created_at
+    };
+    if (item.media_type === 'image') payload.size = item.size;
+    if (item.media_type === 'video') payload.duration = 5;
+    if (item.media_type === 'music') {
+      payload.lyrics = typeof item.lyrics === 'string' ? item.lyrics : '';
+      payload.max_duration = item.max_duration;
+      if (item.seed) payload.seed = item.seed;
+    }
+    return payload;
   }
   function canonicalSeed(raw) {
     const text = String(raw == null ? '' : raw).trim();
@@ -671,6 +848,10 @@
       row.append(icon, tick);
       content.append(row);
     }
+    const remove = element('button', 'text-button', '删除这条记录');
+    remove.type = 'button';
+    remove.addEventListener('click', () => { void deleteOne(task); });
+    content.append(remove);
     bubble.append(meta, content);
     message.append(avatar, bubble);
     return {message, tick};
@@ -705,7 +886,7 @@
   async function remoteTask(record) {
     const cached = live.get(record.task_id);
     if (cached && TERMINAL_STATUS.has(cached.status) && !cached.lookup_unavailable) return cached;
-    const response = await fetch(`/api/tasks/${encodeURIComponent(record.media_type)}/${encodeURIComponent(record.task_id)}`, {cache:'no-store'});
+    const response = await apiFetch(`/api/tasks/${encodeURIComponent(record.media_type)}/${encodeURIComponent(record.task_id)}`);
     let body = {};
     try { body = await response.json(); } catch (_error) { body = {}; }
     if (response.status === 404) {
@@ -725,14 +906,7 @@
     merged.resolution = body.resolution || '';
     if (body.size && merged.media_type === 'image') merged.size = body.size;
     if (merged.media_type === 'music' && typeof body.max_duration === 'number') merged.max_duration = body.max_duration;
-    if (merged.media_type === 'music' && typeof body.seed === 'string') {
-      merged.seed = body.seed;
-      const stored = histories.music.find(item => item.task_id === record.task_id);
-      if (stored && stored.seed !== body.seed) {
-        stored.seed = body.seed;
-        persistModality('music');
-      }
-    }
+    if (merged.media_type === 'music' && typeof body.seed === 'string') merged.seed = body.seed;
     live.set(record.task_id, merged);
     return merged;
   }
@@ -769,7 +943,8 @@
       return pending;
     }).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
     const thread = $('thread');
-    $('record-count').textContent = `最近 ${histories[kind].length} 条记录`;
+    $('record-count').textContent = `当前 ${histories[kind].length} 条记录`;
+    refreshLoadMore();
     $('intro').hidden = histories[kind].length > 0;
     const ids = new Set(tasks.map(task => task.task_id));
     for (const [id, entry] of [...rendered]) {
@@ -838,7 +1013,7 @@
   }
   async function refreshHealth() {
     try {
-      const reply = await fetch('/api/health', {cache:'no-store'});
+      const reply = await apiFetch('/api/health');
       if (!reply.ok) throw new Error('HTTP error');
       const result = await reply.json();
       const image = result.providers && result.providers.image ? result.providers.image.status : '';
@@ -919,7 +1094,7 @@
       let response;
       try {
         if (snapshot.mediaType === 'image') {
-          response = await fetch('/api/generate/image', {
+          response = await apiFetch('/api/generate/image', {
             method:'POST',
             headers:{'Content-Type':'application/json'},
             body:JSON.stringify({prompt:snapshot.prompt, size:snapshot.size})
@@ -927,7 +1102,7 @@
         } else if (snapshot.mediaType === 'music') {
           const payload = {caption:snapshot.prompt, lyrics:snapshot.lyrics, max_duration:maxDuration};
           if (seed) payload.seed = seed;
-          response = await fetch('/api/generate/music', {
+          response = await apiFetch('/api/generate/music', {
             method:'POST',
             headers:{'Content-Type':'application/json'},
             body:JSON.stringify(payload)
@@ -938,7 +1113,7 @@
           data.append('prompt', snapshot.prompt);
           if (snapshot.first) data.append('first_frame', snapshot.first);
           if (snapshot.last) data.append('last_frame', snapshot.last);
-          response = await fetch('/api/generate/video', {method:'POST', body:data});
+          response = await apiFetch('/api/generate/video', {method:'POST', body:data});
         }
       } catch (_error) {
         setNotice('可能已经提交，请勿自动重试。', true);
@@ -952,18 +1127,7 @@
       }
       if (!response.ok) throw new Error(errorText(body, response));
       if (!body.task_id) throw new Error('任务提交成功，但没有获得任务编号');
-      rememberTask({
-        task_id: body.task_id,
-        media_type: snapshot.mediaType,
-        mode: snapshot.mode,
-        prompt: snapshot.prompt,
-        size: snapshot.mediaType === 'image' ? snapshot.size : '',
-        duration: snapshot.mediaType === 'video' ? 5 : null,
-        lyrics: snapshot.mediaType === 'music' ? snapshot.lyrics : '',
-        max_duration: snapshot.mediaType === 'music' ? maxDuration : null,
-        seed: snapshot.mediaType === 'music' ? (typeof body.seed === 'string' ? body.seed : (seed || null)) : null,
-        created_at: snapshot.createdAt
-      });
+      await loadHistories();
       const photos = [];
       if (snapshot.first) photos.push({name: snapshot.mode === 'flf' ? '首帧图' : '参考图', url: URL.createObjectURL(snapshot.first)});
       if (snapshot.last) photos.push({name:'末帧图', url: URL.createObjectURL(snapshot.last)});
@@ -988,10 +1152,167 @@
   }
   $('prompt').addEventListener('keydown', submitOnCommand);
   $('lyrics').addEventListener('keydown', submitOnCommand);
-  void startPoll(true);
-  refreshHealth();
-  setInterval(() => { void startPoll(false); }, 5000);
-  setInterval(refreshHealth, 15000);
+  async function deleteOne(task) {
+    const response = await apiFetch(`/api/history/${encodeURIComponent(task.media_type)}/${encodeURIComponent(task.task_id)}`, {method:'DELETE'});
+    if (response.status !== 204) {
+      setNotice(errorText(await readJson(response), response), true);
+      return;
+    }
+    histories[task.media_type] = histories[task.media_type].filter(item => item.task_id !== task.task_id);
+    live.delete(task.task_id);
+    paintCurrent(false);
+  }
+  async function clearWorkspace() {
+    const label = MEDIA_NAME[mediaType] || mediaType;
+    if (!window.confirm(`清空当前${label}工作区的历史？推理任务和生成文件不会被删除。`)) return;
+    const response = await apiFetch(`/api/history?media_type=${encodeURIComponent(mediaType)}`, {method:'DELETE'});
+    const body = await readJson(response);
+    if (!response.ok) { setNotice(errorText(body, response), true); return; }
+    histories[mediaType] = [];
+    historyMore[mediaType] = false;
+    paintCurrent(false);
+    setNotice(`已清空${label}历史 ${body.deleted} 条。`);
+  }
+  async function clearAllHistory() {
+    if (!window.confirm('清空后，当前账号的图片、视频、音乐历史都会从工作台消失。推理任务和生成文件不会被删除。确认清空全部历史吗？')) return;
+    const response = await apiFetch('/api/history', {method:'DELETE'});
+    const body = await readJson(response);
+    if (!response.ok) { setNotice(errorText(body, response), true); return; }
+    histories = {image:[], video:[], music:[]};
+    historyMore = {image:false, video:false, music:false};
+    live.clear();
+    paintCurrent(false);
+    setNotice(`已清空全部历史 ${body.deleted} 条。`);
+  }
+  function offerImport() {
+    const found = StudioHistory.importCandidates(localStorage);
+    if (!found.ok || !found.items.length) { $('import-banner').hidden = true; return; }
+    const raw = StudioHistory.accountImportMark(localStorage);
+    if (raw) {
+      try {
+        const mark = JSON.parse(raw);
+        if (mark && mark.user_id === currentUser.id) { $('import-banner').hidden = true; return; }
+      } catch (_error) { /* 标记损坏时重新询问 */ }
+    }
+    importItems = found.items;
+    importBrowserId = StudioHistory.browserId(localStorage);
+    $('import-banner').hidden = !importBrowserId;
+  }
+  async function confirmImport() {
+    const response = await apiFetch('/api/history/import', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({browser_id: importBrowserId, items: importItems.map(importPayload)})
+    });
+    const body = await readJson(response);
+    if (!response.ok) { setNotice(errorText(body, response), true); return; }
+    const saved = StudioHistory.rememberAccountImport(localStorage, {
+      ok:true,
+      browser_id: importBrowserId,
+      user_id: currentUser.id,
+      imported_at: new Date().toISOString()
+    });
+    if (!saved.saved) { setNotice('导入已完成，但浏览器标记没有写上。下次仍会询问。', true); }
+    $('import-banner').hidden = true;
+    await loadHistories();
+    void startPoll(false);
+    setNotice(`已导入 ${body.imported} 条，跳过 ${body.skipped} 条。旧记录仍留在浏览器里。`);
+  }
+  async function enterStudio() {
+    $('auth-screen').hidden = true;
+    $('studio-app').hidden = false;
+    $('user-label').textContent = currentUser.display_name || currentUser.username;
+    resetWorkspaceMemory();
+    try { await loadHistories(); }
+    catch (error) { setNotice(error.message || '历史读取失败', true); }
+    offerImport();
+    updateComposer();
+    void startPoll(true);
+    refreshHealth();
+    startTimers();
+  }
+  async function submitLogin(event) {
+    event.preventDefault();
+    const response = await apiFetch('/api/auth/login', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:$('login-username').value.trim(), password:$('login-password').value})
+    });
+    const body = await readJson(response);
+    if (!response.ok) { showAuth(errorText(body, response), true, 'login'); return; }
+    csrfToken = body.csrf_token;
+    currentUser = body.user;
+    $('login-password').value = '';
+    await enterStudio();
+  }
+  async function submitRegister(event) {
+    event.preventDefault();
+    const payload = {username:$('register-username').value.trim(), password:$('register-password').value};
+    const displayName = $('register-display').value.trim();
+    if (displayName) payload.display_name = displayName;
+    const response = await apiFetch('/api/auth/register', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    const body = await readJson(response);
+    if (!response.ok) { showAuth(errorText(body, response), true, 'register'); return; }
+    csrfToken = body.csrf_token;
+    currentUser = body.user;
+    $('register-password').value = '';
+    await enterStudio();
+  }
+  async function logout() {
+    let response;
+    try {
+      response = await apiFetch('/api/auth/logout', {method:'POST'});
+    } catch (_error) {
+      setNotice('退出登录失败，请检查网络后重试。', true);
+      return;
+    }
+    if (response.status === 204 || response.status === 401) {
+      csrfToken = '';
+      currentUser = null;
+      resetWorkspaceMemory();
+      showAuth(response.status === 204 ? '已退出登录。' : '登录已失效。');
+      return;
+    }
+    const body = await readJson(response);
+    setNotice(errorText(body, response), true);
+  }
+  function startTimers() {
+    stopTimers();
+    pollTimer = setInterval(() => { void startPoll(false); }, 5000);
+    healthTimer = setInterval(refreshHealth, 15000);
+  }
+  function stopTimers() {
+    if (pollTimer) clearInterval(pollTimer);
+    if (healthTimer) clearInterval(healthTimer);
+    pollTimer = 0;
+    healthTimer = 0;
+  }
+  async function boot() {
+    let response;
+    try { response = await apiFetch('/api/auth/me'); }
+    catch (_error) { showAuth('暂时无法检查登录状态。', true); return; }
+    if (!response.ok) { showAuth(''); return; }
+    const body = await readJson(response);
+    csrfToken = body.csrf_token || '';
+    currentUser = body.user || null;
+    if (!currentUser) { showAuth('请先登录。', true); return; }
+    await enterStudio();
+  }
+  $('login-form').addEventListener('submit', event => { void submitLogin(event); });
+  $('register-form').addEventListener('submit', event => { void submitRegister(event); });
+  $('show-register').addEventListener('click', () => { showAuthPanel('register'); setAuthNotice('login', '', false); setAuthNotice('register', '', false); });
+  $('show-login').addEventListener('click', () => { showAuthPanel('login'); setAuthNotice('login', '', false); setAuthNotice('register', '', false); });
+  $('logout').addEventListener('click', () => { void logout(); });
+  $('clear-workspace').addEventListener('click', () => { void clearWorkspace(); });
+  $('clear-all').addEventListener('click', () => { void clearAllHistory(); });
+  $('load-more').addEventListener('click', () => { void loadModality(mediaType, true).then(() => paintCurrent(false)); });
+  $('import-confirm').addEventListener('click', () => { void confirmImport(); });
+  $('import-skip').addEventListener('click', () => { $('import-banner').hidden = true; });
+  void boot();
 </script>
 </body>
 </html>
