@@ -17,4 +17,4 @@ outputs/
 .pytest_cache/
 .mypy_cache/
 run/
-docs/agent/
+docs/

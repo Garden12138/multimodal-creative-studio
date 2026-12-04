@@ -6,7 +6,7 @@
 Browser -> Studio :8088 -> Inference API :8090 -> 图片 / 视频 / 音乐推理
 ```
 
-旧的 Native API `:8089` 不再被 Studio 调用。操作人员确认它已在 104 验收后下线。Music3 的当前规格见 `docs/inference-api-integration.md`。
+旧的 Native API `:8089` 不再被 Studio 调用。操作人员确认它已在 104 验收后下线。
 
 ## 本地检查
 
@@ -16,8 +16,6 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -t .
 ```
-
-2026-11-16 的图片和视频验收见 `docs/studio-v2-acceptance.md`，当时是 29 项 mock 测试。Music3 的本地 mock 结果见 `docs/studio-music3-implementation.md`。这些都不是 104 真生成，也不是人工试听结论。
 
 ## 配置
 
@@ -44,5 +42,3 @@ python -m unittest discover -s tests -t .
 打开页面后先注册或登录。图片、视频、音乐历史按账号存在 Studio 自己的 SQLite 里，默认文件是 `data/studio-users.sqlite3`。同一账号换浏览器能看到同一份历史；别的账号看不到。新任务不再写入浏览器历史。旧的 `studio.v2.history` 和 `studio.v3.history.*` 只在用户确认后导入当前账号，导入成功前不会清掉这些键。已经被旧的 30 条上限挤掉的记录无法恢复。
 
 删除一条、清空当前工作区或清空全部历史，只删除当前用户在 Studio 里的关联行。不会调用推理服务的删除接口，也不会删除生成文件。
-
-认证、历史和 104 回滚见 `docs/user-auth-and-history.md`。接入细节和音乐契约见 `docs/inference-api-integration.md`，104 操作见 `docs/deployment-104.md`。
