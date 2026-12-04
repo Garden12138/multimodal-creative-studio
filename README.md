@@ -6,7 +6,7 @@
 Browser -> Studio :8088 -> Inference API :8090 -> 图片 / 视频 / 音乐推理
 ```
 
-旧的 Native API `:8089` 不再被 Studio 调用。操作人员确认它已在 104 验收后下线。Music3 的当前规格见 `spec/05-music3-integration.md`。
+旧的 Native API `:8089` 不再被 Studio 调用。操作人员确认它已在 104 验收后下线。Music3 的当前规格见 `docs/inference-api-integration.md`。
 
 ## 本地检查
 
@@ -45,4 +45,4 @@ python -m unittest discover -s tests -t .
 
 删除一条、清空当前工作区或清空全部历史，只删除当前用户在 Studio 里的关联行。不会调用推理服务的删除接口，也不会删除生成文件。
 
-认证、历史和 104 回滚见 `docs/user-auth-and-history.md`。接入细节见 `docs/inference-api-integration.md`，音乐契约见 `spec/05-music3-integration.md`，104 操作见 `docs/deployment-104.md`。
+认证、历史和 104 回滚见 `docs/user-auth-and-history.md`。接入细节和音乐契约见 `docs/inference-api-integration.md`，104 操作见 `docs/deployment-104.md`。

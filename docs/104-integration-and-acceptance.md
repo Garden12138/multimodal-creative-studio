@@ -1,6 +1,6 @@
 # 104 Machine — Integration, Deployment & Acceptance
 
-> Historical V1 note. Current deployment is `docs/deployment-104.md`. Studio now calls Inference API `:8090` and does not call `:8089`, `:8189`, or `:8190` directly. Music3 is specified in `spec/05-music3-integration.md` and is not part of this V1 record.
+> Historical V1 note. Current deployment is `docs/deployment-104.md`. Studio now calls Inference API `:8090` and does not call `:8089`, `:8189`, or `:8190` directly. Music3 is recorded in `docs/studio-music3-implementation.md` and is not part of this V1 record.
 
 
 ## 1. Host and GPU map

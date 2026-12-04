@@ -285,7 +285,7 @@ curl --noproxy '*' -fsS http://127.0.0.1:8088/api/health
 
 健康结果里的 `providers.image`、`providers.video`、`providers.music` 要分别查看。顶层 `inference` 为 ok 不能单独代表音乐可用。8089 不应重新监听。
 
-页面打开 `http://192.168.10.104:8088`。音乐验收输入、刷新和下载步骤见 `spec/05-music3-integration.md` 与 `docs/studio-music3-implementation.md`。需要检查 Range 时，只用刚刚生成的 Studio 任务编号：
+页面打开 `http://192.168.10.104:8088`。音乐验收输入、刷新和下载步骤见 `docs/studio-music3-implementation.md`。需要检查 Range 时，只用刚刚生成的 Studio 任务编号：
 
 ```bash
 TASK_ID='<实际32位任务ID>'

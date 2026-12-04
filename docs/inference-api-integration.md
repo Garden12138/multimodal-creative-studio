@@ -1,6 +1,6 @@
 # Inference API 接入
 
-图片和视频契约来自 multimodal-inference-api `v1.0.0`。音乐契约来自 `v1.1.0`。本仓库不修改那个仓库。完整音乐规则见 `spec/05-music3-integration.md`。
+图片和视频契约来自 multimodal-inference-api `v1.0.0`。音乐契约来自 `v1.1.0`。本仓库不修改那个仓库。
 
 ## 调用
 

@@ -1,6 +1,6 @@
 # Studio V2 验收
 
-> 这是 2026-11-16 的图片和视频验收记录，不是 Music3 验收。音乐的当前规格见 `spec/05-music3-integration.md`，本地实现记录见 `docs/studio-music3-implementation.md`。
+> 这是 2026-11-16 的图片和视频验收记录，不是 Music3 验收。音乐的当前规格见 `docs/inference-api-integration.md`，本地实现记录见 `docs/studio-music3-implementation.md`。
 
 日期：2026-11-16。Mock 在开发机执行。104 页面验收已在 `http://192.168.10.104:8088` 执行，结果与 Mock 分开记录。
 
