@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import math
 import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
@@ -62,6 +63,9 @@ class TaskSnapshot:
     seed: str | None = None
     asset_sha256: str | None = None
     asset_size: int | None = None
+    duration_mode: str | None = None
+    target_duration_seconds: int | None = None
+    actual_duration_seconds: float | None = None
 
     def public(self) -> dict:
         body = {
@@ -77,6 +81,9 @@ class TaskSnapshot:
         elif self.media_type == "music":
             body["max_duration"] = self.max_duration
             body["seed"] = self.seed
+            body["duration_mode"] = self.duration_mode
+            body["target_duration_seconds"] = self.target_duration_seconds
+            body["actual_duration_seconds"] = self.actual_duration_seconds
         elif self.media_type == "video":
             body["duration"] = self.duration
             body["resolution"] = self.resolution
@@ -84,10 +91,12 @@ class TaskSnapshot:
 
 
 def public_status(value: object) -> str:
+    if not isinstance(value, str):
+        return "needs_review"
     if value == "submitting":
         return "running"
     if value in PUBLIC_STATUS:
-        return str(value)
+        return value
     return "needs_review"
 
 
@@ -182,32 +191,57 @@ class InferenceClient:
         body = _read_json(response)
         return {"task_id": _require_id(body.get("task_id")), "status": "queued", "mode": mode}
 
-    def create_music(self, caption: str, lyrics: str, max_duration: float, seed: str | None) -> dict:
+    def create_music(
+        self,
+        caption: str,
+        lyrics: str,
+        max_duration: float,
+        seed: str | None,
+        *,
+        duration_mode: str | None = None,
+        target_duration_seconds: int | None = None,
+    ) -> dict:
         payload: dict = {
             "model": MUSIC_MODEL,
             "caption": caption,
             "lyrics": lyrics,
-            "max_duration": max_duration,
         }
+        if duration_mode is not None:
+            payload["duration_mode"] = duration_mode
+            payload["target_duration_seconds"] = target_duration_seconds
+        else:
+            payload["max_duration"] = max_duration
         if seed is not None:
             payload["seed"] = int(seed)
         response = self._request("POST", "/v1/music/generations", json_body=payload, expected={202})
         body = _read_json(response)
         task_id = _require_id(body.get("task_id"))
-        if body.get("model") != MUSIC_MODEL:
+        status = body.get("status")
+        if body.get("model") != MUSIC_MODEL or not isinstance(status, str) or status not in KNOWN_STATUS:
             raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
         returned_duration = _upstream_duration(body.get("max_duration"))
-        if returned_duration != float(max_duration):
-            raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
         returned_seed = _upstream_seed(body.get("seed"))
         if seed is not None and returned_seed != seed:
             raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
-        return {
+        mode, target = _echoed_duration(body)
+        if duration_mode is not None:
+            if mode != duration_mode or target != target_duration_seconds or not _same_seconds(returned_duration, target_duration_seconds):
+                raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+        else:
+            if not _same_seconds(returned_duration, max_duration):
+                raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+            if target is not None and not _same_seconds(returned_duration, target):
+                raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+        created = {
             "task_id": task_id,
             "status": public_status(body.get("status")),
             "max_duration": returned_duration,
             "seed": returned_seed,
         }
+        if mode is not None and target is not None:
+            created["duration_mode"] = mode
+            created["target_duration_seconds"] = target
+        return created
 
     def get_task(self, media_type: str, task_id: str) -> TaskSnapshot:
         task_id = _require_id(task_id, missing=StudioError("NOT_FOUND", "任务不存在。", 404))
@@ -263,6 +297,10 @@ class InferenceClient:
         status, attention, error = self._status_fields(body.get("status"), body.get("error"))
         duration = _upstream_duration(body.get("max_duration"))
         seed = _upstream_seed(body.get("seed"))
+        mode, target = _echoed_duration(body)
+        if target is not None and not _same_seconds(duration, target):
+            raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+        actual = _actual_duration(body)
         signed = sha = None
         size = None
         if status == "succeeded":
@@ -283,6 +321,9 @@ class InferenceClient:
             seed=seed,
             asset_sha256=sha,
             asset_size=size,
+            duration_mode=mode,
+            target_duration_seconds=target,
+            actual_duration_seconds=actual,
         )
 
     def _select_music_asset(self, assets: object, task_id: str) -> tuple[str, str, int] | None:
@@ -326,7 +367,7 @@ class InferenceClient:
 
     def _status_fields(self, raw_status: object, raw_error: object) -> tuple[str, bool, dict | None]:
         status = public_status(raw_status)
-        if raw_status not in KNOWN_STATUS:
+        if not isinstance(raw_status, str) or raw_status not in KNOWN_STATUS:
             return "needs_review", True, {"code": "UPSTREAM_STATUS", "message": "推理服务返回了无法识别的状态。"}
         if status in {"failed", "needs_review"}:
             return status, status == "needs_review", self._error_payload(raw_error)
@@ -498,6 +539,48 @@ def _object(value: object) -> dict:
     if not isinstance(value, dict):
         raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的响应。", 502)
     return value
+
+
+def _same_seconds(left: object, right: object) -> bool:
+    if isinstance(left, bool) or isinstance(right, bool):
+        return False
+    if not isinstance(left, (int, float)) or not isinstance(right, (int, float)):
+        return False
+    try:
+        return abs(float(left) - float(right)) <= 1e-9
+    except (OverflowError, ValueError):
+        return False
+
+
+def _echoed_duration(body: dict) -> tuple[str | None, int | None]:
+    if "duration_mode" not in body and "target_duration_seconds" not in body:
+        return None, None
+    mode = body.get("duration_mode")
+    target = body.get("target_duration_seconds")
+    if mode is None and target is None:
+        return None, None
+    if not isinstance(mode, str) or mode not in {"clip", "full_song"} or type(target) is not int:
+        raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+    if mode == "clip" and target not in {15, 30, 60}:
+        raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+    if mode == "full_song" and not 180 <= target <= 300:
+        raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+    return mode, target
+
+
+def _actual_duration(body: dict) -> float | None:
+    if "actual_duration_seconds" not in body or body.get("actual_duration_seconds") is None:
+        return None
+    value = body.get("actual_duration_seconds")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502) from exc
+    if not math.isfinite(number) or number < 0:
+        raise StudioError("UPSTREAM_INVALID", "推理服务返回了无法识别的音乐响应。", 502)
+    return number
 
 
 def _upstream_duration(value: object) -> float:

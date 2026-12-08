@@ -12,6 +12,10 @@ VIDEO_MODES = {"t2v", "i2v", "flf"}
 CAPTION_LIMIT = 4000
 LYRICS_LIMIT = 20000
 SEED_MAX = 18446744073709551615
+CLIP_SECONDS = frozenset({15, 30, 60})
+FULL_SONG_MIN = 180
+FULL_SONG_MAX = 300
+DURATION_MODES = frozenset({"clip", "full_song"})
 MIME_BY_FORMAT = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 ROLE_LABEL = {"reference": "参考图片", "first": "首帧图片", "last": "末帧图片"}
 
@@ -19,17 +23,57 @@ ROLE_LABEL = {"reference": "参考图片", "first": "首帧图片", "last": "末
 def parse_music_request(body: object) -> dict:
     if not isinstance(body, dict):
         raise StudioError("BAD_JSON", "请求 JSON 必须是对象。", 400)
-    unknown = set(body) - {"caption", "lyrics", "max_duration", "seed"}
+    unknown = set(body) - {"caption", "lyrics", "max_duration", "seed", "duration_mode", "target_duration_seconds"}
     if unknown:
         raise StudioError("INPUT_INVALID", "请求包含不支持的字段。", 422)
     parsed = {
         "caption": _caption(body.get("caption")),
         "lyrics": _lyrics(body.get("lyrics", "")),
-        "max_duration": _max_duration(body.get("max_duration")),
     }
+    mode, target = _requested_duration(body)
+    if mode is not None and target is not None:
+        parsed["duration_mode"] = mode
+        parsed["target_duration_seconds"] = target
+        parsed["max_duration"] = float(target)
+        if "max_duration" in body:
+            _require_matching_max_duration(body.get("max_duration"), target)
+    else:
+        parsed["max_duration"] = _max_duration(body.get("max_duration"))
     if "seed" in body:
         parsed["seed"] = _seed(body.get("seed"))
     return parsed
+
+
+def duration_choice(mode: object, seconds: object) -> tuple[str, int]:
+    if not isinstance(mode, str) or mode not in DURATION_MODES:
+        raise StudioError("INPUT_INVALID", "duration_mode 只能是 clip 或 full_song。", 422)
+    if type(seconds) is not int:
+        raise StudioError("INPUT_INVALID", "target_duration_seconds 必须是整数秒。", 422)
+    if mode == "clip" and seconds not in CLIP_SECONDS:
+        raise StudioError("INPUT_INVALID", "clip 的 target_duration_seconds 只能是 15、30 或 60。", 422)
+    if mode == "full_song" and not FULL_SONG_MIN <= seconds <= FULL_SONG_MAX:
+        raise StudioError("INPUT_INVALID", "full_song 的 target_duration_seconds 必须是 180 到 300 之间的整数秒。", 422)
+    return str(mode), seconds
+
+
+def derived_duration(max_duration: float) -> tuple[str | None, int | None]:
+    """Map an exact legacy second count onto clip or full_song. Other values stay free-form."""
+    if isinstance(max_duration, bool) or not isinstance(max_duration, (int, float)):
+        return None, None
+    try:
+        number = float(max_duration)
+    except (OverflowError, ValueError):
+        return None, None
+    if not math.isfinite(number):
+        return None, None
+    nearest = round(number)
+    if abs(number - nearest) > 1e-9:
+        return None, None
+    if nearest in CLIP_SECONDS:
+        return "clip", nearest
+    if FULL_SONG_MIN <= nearest <= FULL_SONG_MAX:
+        return "full_song", nearest
+    return None, None
 
 
 def parse_image_request(body: object) -> tuple[str, str]:
@@ -118,6 +162,22 @@ def _lyrics(value: object) -> str:
     if len(value) > LYRICS_LIMIT:
         raise StudioError("INPUT_INVALID", f"歌词长度不能超过 {LYRICS_LIMIT} 个字符。", 422)
     return value
+
+
+def _requested_duration(body: dict) -> tuple[str | None, int | None]:
+    has_mode = "duration_mode" in body
+    has_target = "target_duration_seconds" in body
+    if not has_mode and not has_target:
+        return None, None
+    if not has_mode or not has_target:
+        raise StudioError("INPUT_INVALID", "duration_mode 和 target_duration_seconds 必须同时提供。", 422)
+    return duration_choice(body.get("duration_mode"), body.get("target_duration_seconds"))
+
+
+def _require_matching_max_duration(value: object, target: int) -> None:
+    number = _max_duration(value)
+    if abs(number - float(target)) > 1e-9:
+        raise StudioError("INPUT_INVALID", "max_duration 与 duration_mode、target_duration_seconds 冲突。", 422)
 
 
 def _max_duration(value: object) -> float:

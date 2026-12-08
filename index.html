@@ -42,11 +42,12 @@
     .lyrics-panel, .music-settings { margin:0 0 10px; min-width:0; }
     .lyrics-panel summary, #seed-panel summary { cursor:pointer; color:var(--sub); font-size:12px; margin-bottom:8px; }
     #lyrics { display:block; width:100%; min-height:88px; max-height:180px; resize:vertical; background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:12px; padding:10px 12px; }
+    .duration-groups { display:flex; flex-direction:column; gap:8px; }
+    .duration-group { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .duration-label { font-size:11px; color:var(--muted); min-width:4.5rem; }
     .duration-picks { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     .duration-pick[aria-pressed="true"] { background:var(--accent); color:#142116; border-color:transparent; font-weight:700; }
-    .custom-duration { display:flex; align-items:center; gap:6px; color:var(--sub); font-size:12px; min-width:0; }
-    .custom-duration input, #seed { background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:9px; padding:8px 10px; min-width:0; width:9.5rem; }
-    #seed { width:min(100%, 280px); }
+    #seed { background:#17191e; color:var(--text); border:1px solid #3c4246; border-radius:9px; padding:8px 10px; min-width:0; width:min(100%, 280px); }
     button.download { background:transparent; font:inherit; }
     .thread { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:30px 10px 24px; scrollbar-width:thin; scrollbar-color:#343841 transparent; }
     .intro { display:grid; place-items:center; text-align:center; min-height:100%; padding:26px 12px 55px; }
@@ -179,8 +180,7 @@
       .settings { gap:5px; }
       .mode-select,.setting { padding:7px; font-size:11px; }
       .generate { min-width:88px; padding:9px 10px; font-size:12px; }
-      .custom-duration { flex-direction:column; align-items:stretch; width:100%; }
-      .custom-duration input, #seed { width:100%; }
+      #seed { width:100%; }
     }
     @media (max-height:620px) { .composer textarea { min-height:54px; } .header { padding:11px 0; } }
     @media (prefers-reduced-motion:reduce) { .spinner { animation:none; } }
@@ -269,16 +269,28 @@
             <textarea id="lyrics" maxlength="20000" placeholder="可留空。保留换行，也可写 [Verse] / [Chorus]。空歌词不保证绝对无人声。" aria-label="歌词"></textarea>
           </details>
           <div class="music-settings" id="music-settings" hidden>
-            <div class="duration-picks" role="group" aria-label="最大时长">
-              <button type="button" class="setting duration-pick" data-duration="15" id="dur-15" aria-pressed="true">15 秒</button>
-              <button type="button" class="setting duration-pick" data-duration="30" id="dur-30" aria-pressed="false">30 秒</button>
-              <button type="button" class="setting duration-pick" data-duration="60" id="dur-60" aria-pressed="false">60 秒</button>
-              <label class="custom-duration">自定义
-                <input id="custom-duration" type="text" inputmode="decimal" autocomplete="off" placeholder="0.04–360" aria-label="自定义最大时长">
-              </label>
+            <div class="duration-groups">
+              <div class="duration-group">
+                <span class="duration-label" id="clip-label">短音乐</span>
+                <div class="duration-picks" role="group" aria-labelledby="clip-label">
+                  <button type="button" class="setting duration-pick" data-duration="15" data-mode="clip" id="dur-15" aria-pressed="true">15 秒</button>
+                  <button type="button" class="setting duration-pick" data-duration="30" data-mode="clip" id="dur-30" aria-pressed="false">30 秒</button>
+                  <button type="button" class="setting duration-pick" data-duration="60" data-mode="clip" id="dur-60" aria-pressed="false">60 秒</button>
+                </div>
+              </div>
+              <div class="duration-group">
+                <span class="duration-label" id="song-label">完整歌曲</span>
+                <div class="duration-picks" role="group" aria-labelledby="song-label">
+                  <button type="button" class="setting duration-pick" data-duration="180" data-mode="full_song" id="dur-180" aria-pressed="false">3 分钟</button>
+                  <button type="button" class="setting duration-pick" data-duration="210" data-mode="full_song" id="dur-210" aria-pressed="false">3.5 分钟</button>
+                  <button type="button" class="setting duration-pick" data-duration="240" data-mode="full_song" id="dur-240" aria-pressed="false">4 分钟</button>
+                  <button type="button" class="setting duration-pick" data-duration="255" data-mode="full_song" id="dur-255" aria-pressed="false">4.25 分钟</button>
+                  <button type="button" class="setting duration-pick" data-duration="300" data-mode="full_song" id="dur-300" aria-pressed="false">5 分钟</button>
+                </div>
+              </div>
             </div>
-            <p class="duration-note">这是请求的最大时长，不是成片长度。</p>
-            <p class="notice" id="long-duration-hint" hidden>超过 60 秒尚未真实验证，长任务可能超过 90 分钟上游超时。</p>
+            <p class="duration-note">目标时长是生成预算，不是成片长度。创建后异步生成，可以离开页面。</p>
+            <p class="notice" id="long-duration-hint" hidden>完整歌曲可能需要较长时间。页面会显示已经等待的时间，完成后可以从历史恢复。</p>
             <details id="seed-panel">
               <summary>种子（可选）</summary>
               <input id="seed" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="留空为随机，只输入十进制数字" aria-label="种子">
@@ -321,6 +333,16 @@
   const MEDIA_NAME = {image:'图片', video:'视频', music:'音乐'};
   const STATE_NAME = {queued:'排队中', running:'生成中', succeeded:'已完成', failed:'失败', needs_review:'提交状态不确定'};
   const TERMINAL_STATUS = new Set(['succeeded', 'failed', 'needs_review']);
+  const DURATION_CHOICES = {
+    15: {seconds:15, mode:'clip', label:'15 秒'},
+    30: {seconds:30, mode:'clip', label:'30 秒'},
+    60: {seconds:60, mode:'clip', label:'60 秒'},
+    180: {seconds:180, mode:'full_song', label:'3 分钟'},
+    210: {seconds:210, mode:'full_song', label:'3.5 分钟'},
+    240: {seconds:240, mode:'full_song', label:'4 分钟'},
+    255: {seconds:255, mode:'full_song', label:'4.25 分钟'},
+    300: {seconds:300, mode:'full_song', label:'5 分钟'}
+  };
   const MODALITIES = ['image', 'video', 'music'];
   let mediaType = 'video';
   let sending = false;
@@ -339,7 +361,7 @@
   const drafts = {
     image: {prompt:'', resolution:'1024x1024'},
     video: {prompt:'', mode:'t2v'},
-    music: {prompt:'', lyrics:'', shortcut:'15', custom:'', seed:''}
+    music: {prompt:'', lyrics:'', duration:'15', seed:''}
   };
   let histories = {image:[], video:[], music:[]};
   let historyMore = {image:false, video:false, music:false};
@@ -365,9 +387,29 @@
     const total = Math.max(0, Math.floor(seconds));
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
   }
-  function formatSeconds(value) {
-    if (typeof value !== 'number' || !Number.isFinite(value)) return '未记录';
-    return `${value} 秒`;
+  function musicKind(mode) {
+    if (mode === 'clip') return '短音乐';
+    if (mode === 'full_song') return '完整歌曲';
+    return '';
+  }
+  function formatTarget(task) {
+    const seconds = task.target_duration_seconds;
+    if (Number.isInteger(seconds)) {
+      const choice = DURATION_CHOICES[seconds];
+      const label = choice ? choice.label : `${seconds} 秒`;
+      const kind = musicKind(task.duration_mode);
+      return kind ? `${kind} · 目标时长 ${label}` : `目标时长 ${label}`;
+    }
+    if (typeof task.max_duration === 'number' && Number.isFinite(task.max_duration)) {
+      return `旧的自由时长预算 ${task.max_duration} 秒`;
+    }
+    return '目标时长未记录';
+  }
+  function formatActualDuration(value, mode) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return '实际时长未能读取';
+    const precise = value.toFixed(2);
+    if (mode === 'full_song') return `实际时长 ${formatClock(value)}（${precise} 秒）`;
+    return `实际时长 ${precise} 秒`;
   }
   function setNotice(message, isError=false) {
     const notice = $('notice');
@@ -439,11 +481,11 @@
     }
     drafts.image = {prompt:'', resolution:'1024x1024'};
     drafts.video = {prompt:'', mode:'t2v'};
-    drafts.music = {prompt:'', lyrics:'', shortcut:'15', custom:'', seed:''};
+    drafts.music = {prompt:'', lyrics:'', duration:'15', seed:''};
     $('prompt').value = '';
     $('lyrics').value = '';
     $('seed').value = '';
-    $('custom-duration').value = '';
+    pressDuration('15');
     setNotice('');
   }
   function fromServer(item) {
@@ -457,6 +499,8 @@
       duration: item.media_type === 'video' ? 5 : null,
       lyrics: typeof params.lyrics === 'string' ? params.lyrics : '',
       max_duration: typeof params.max_duration === 'number' ? params.max_duration : null,
+      duration_mode: params.duration_mode === 'clip' || params.duration_mode === 'full_song' ? params.duration_mode : null,
+      target_duration_seconds: Number.isInteger(params.target_duration_seconds) ? params.target_duration_seconds : null,
       seed: typeof params.seed === 'string' ? params.seed : null,
       created_at: item.created_at
     };
@@ -492,6 +536,8 @@
       payload.lyrics = typeof item.lyrics === 'string' ? item.lyrics : '';
       payload.max_duration = item.max_duration;
       if (item.seed) payload.seed = item.seed;
+      if (item.duration_mode === 'clip' || item.duration_mode === 'full_song') payload.duration_mode = item.duration_mode;
+      if (Number.isInteger(item.target_duration_seconds)) payload.target_duration_seconds = item.target_duration_seconds;
     }
     return payload;
   }
@@ -505,14 +551,6 @@
     if (canonical.length === limit.length && canonical > limit) return null;
     return canonical;
   }
-  function parseDuration(text) {
-    const raw = String(text || '').trim();
-    if (!raw) return null;
-    if (!/^\d+(\.\d+)?$/.test(raw)) return {error:true};
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value < 0.04 || value > 360) return {error:true};
-    return value;
-  }
   function resultUrl(task) {
     if (task.status !== 'succeeded' || !task.file_ready) return '';
     return `/api/tasks/${encodeURIComponent(task.media_type)}/${encodeURIComponent(task.task_id)}/file`;
@@ -522,9 +560,23 @@
     if (typeof task.error === 'string' && task.error) return task.error;
     return fallback;
   }
-  function selectedShortcut() {
+  function pressDuration(seconds) {
+    const wanted = String(seconds || '15');
+    let matched = false;
+    for (const button of document.querySelectorAll('.duration-pick')) {
+      const on = button.dataset.duration === wanted;
+      if (on) matched = true;
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (!matched) pressDuration('15');
+  }
+  function selectedDurationChoice() {
     const pressed = document.querySelector('.duration-pick[aria-pressed="true"]');
-    return pressed ? pressed.dataset.duration : (drafts.music.shortcut || '15');
+    const seconds = Number(pressed ? pressed.dataset.duration : (drafts.music.duration || '15'));
+    const choice = DURATION_CHOICES[seconds];
+    if (!choice) return DURATION_CHOICES[15];
+    if (pressed && pressed.dataset.mode && pressed.dataset.mode !== choice.mode) return DURATION_CHOICES[15];
+    return choice;
   }
   function readDraftFromForm() {
     if (mediaType === 'image') {
@@ -536,8 +588,7 @@
     } else {
       drafts.music.prompt = $('prompt').value;
       drafts.music.lyrics = $('lyrics').value;
-      drafts.music.shortcut = selectedShortcut();
-      drafts.music.custom = $('custom-duration').value;
+      drafts.music.duration = String(selectedDurationChoice().seconds);
       drafts.music.seed = $('seed').value;
     }
   }
@@ -551,23 +602,14 @@
     } else {
       $('prompt').value = drafts.music.prompt;
       $('lyrics').value = drafts.music.lyrics;
-      $('custom-duration').value = drafts.music.custom;
       $('seed').value = drafts.music.seed;
-      for (const button of document.querySelectorAll('.duration-pick')) {
-        button.setAttribute('aria-pressed', button.dataset.duration === drafts.music.shortcut ? 'true' : 'false');
-      }
+      pressDuration(drafts.music.duration || '15');
     }
-  }
-  function currentDuration() {
-    const custom = $('custom-duration').value.trim();
-    if (custom) return parseDuration(custom);
-    return Number(selectedShortcut() || '15');
   }
   function refreshDurationHint() {
     const hint = $('long-duration-hint');
     if (mediaType !== 'music') { hint.hidden = true; return; }
-    const value = currentDuration();
-    hint.hidden = !(typeof value === 'number' && value > 60);
+    hint.hidden = selectedDurationChoice().mode !== 'full_song';
   }
   function updateIntro() {
     const copy = {
@@ -610,7 +652,6 @@
     updateIntro();
     refreshDurationHint();
   }
-  function selectedShortcutValue() { return selectedShortcut(); }
   function switchMedia(next) {
     if (next === mediaType) return;
     readDraftFromForm();
@@ -635,11 +676,10 @@
       for (const other of document.querySelectorAll('.duration-pick')) {
         other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
       }
-      drafts.music.shortcut = button.dataset.duration;
+      drafts.music.duration = button.dataset.duration;
       refreshDurationHint();
     });
   }
-  $('custom-duration').addEventListener('input', refreshDurationHint);
   updateComposer();
 
   function updateUpload(kind) {
@@ -703,7 +743,7 @@
     content.append(element('p', 'prompt-text', task.prompt));
     if (task.media_type === 'music') {
       content.append(element('p', 'prompt-text', task.lyrics ? task.lyrics : '未填写歌词'));
-      content.append(element('p', 'attachment-note', `请求最大时长 ${formatSeconds(task.max_duration)}`));
+      content.append(element('p', 'attachment-note', formatTarget(task)));
     }
     const previews = localAttachmentPreviews.get(task.task_id);
     if (previews && previews.length) {
@@ -784,7 +824,7 @@
       audio.src = url;
       audio.dataset.taskId = task.task_id;
       wireAudio(audio);
-      const heard = element('p', 'heard-duration', '');
+      const heard = element('p', 'heard-duration', formatActualDuration(task.actual_duration_seconds, task.duration_mode));
       const problem = element('p', 'fail-text', '');
       problem.hidden = true;
       const reload = element('button', 'download', '重新加载文件');
@@ -794,7 +834,6 @@
       audio.addEventListener('loadedmetadata', () => {
         problem.hidden = true;
         reload.hidden = true;
-        heard.textContent = Number.isFinite(audio.duration) ? `浏览器时长 ${formatClock(audio.duration)}` : '';
       });
       audio.addEventListener('error', () => {
         if (!audio.getAttribute('src')) return;
@@ -804,7 +843,7 @@
       });
       content.append(audio, heard, problem, reload);
       const actions = element('div', 'video-actions');
-      actions.append(element('small', '', `请求最大时长 ${formatSeconds(task.max_duration)}`));
+      actions.append(element('small', '', formatTarget(task)));
       const link = element('a', 'download', '↓ 下载 MP3');
       link.href = `${url}?download=1`;
       link.download = `studio_${task.task_id.slice(0, 8)}.mp3`;
@@ -831,6 +870,7 @@
     } else if (task.status === 'failed') {
       content.append(element('p', 'fail-text', `${errorMessage(task, '任务失败，请查看服务器日志。')}\n任务 ${task.task_id}`));
     } else if (done && task.media_type === 'music') {
+      content.append(element('p', 'heard-duration', formatActualDuration(task.actual_duration_seconds, task.duration_mode)));
       content.append(element('p', 'fail-text', `生成已成功，文件暂时不可用。\n任务 ${task.task_id}`));
       const retry = element('button', 'download', '刷新文件状态');
       retry.type = 'button';
@@ -858,8 +898,16 @@
   }
   function updateWaiting(task, entry) {
     if (entry.footer) entry.footer.textContent = `任务 ${task.task_id} · ${STATE_NAME[task.status] || task.status}`;
-    if (entry.tick && task.status === 'running') {
-      entry.tick.textContent = `正在生成，已等待 ${secondsSince(task.created_at)}。可以关闭页面，任务仍会继续。`;
+    if (!entry.tick) return;
+    const waited = secondsSince(task.created_at);
+    if (task.media_type === 'music' && (task.status === 'queued' || task.status === 'running')) {
+      entry.tick.textContent = task.status === 'queued'
+        ? `已加入队列，已等待 ${waited}。可以离开页面，任务仍会继续。`
+        : `正在生成，已等待 ${waited}。可以关闭页面，任务仍会继续。`;
+      return;
+    }
+    if (task.status === 'running') {
+      entry.tick.textContent = `正在生成，已等待 ${waited}。可以关闭页面，任务仍会继续。`;
     }
   }
   function nearBottom(thread) {
@@ -875,13 +923,24 @@
       duration: record.media_type === 'video' ? 5 : null,
       lyrics: record.media_type === 'music' && typeof record.lyrics === 'string' ? record.lyrics : '',
       max_duration: record.media_type === 'music' ? record.max_duration : null,
+      duration_mode: record.media_type === 'music' && (record.duration_mode === 'clip' || record.duration_mode === 'full_song') ? record.duration_mode : null,
+      target_duration_seconds: record.media_type === 'music' && Number.isInteger(record.target_duration_seconds) ? record.target_duration_seconds : null,
+      actual_duration_seconds: record.media_type === 'music' && typeof record.actual_duration_seconds === 'number' ? record.actual_duration_seconds : null,
       seed: record.media_type === 'music' && typeof record.seed === 'string' ? record.seed : null,
       created_at: record.created_at,
       resolution: ''
     };
   }
   function taskView(task) {
-    return `${task.status}|${task.file_ready ? 1 : 0}|${task.seed || ''}|${task.lookup_unavailable ? 'x' : ''}`;
+    return [
+      task.status,
+      task.file_ready ? 1 : 0,
+      task.seed || '',
+      task.lookup_unavailable ? 'x' : '',
+      task.duration_mode || '',
+      task.target_duration_seconds == null ? '' : task.target_duration_seconds,
+      task.actual_duration_seconds == null ? '' : task.actual_duration_seconds
+    ].join('|');
   }
   async function remoteTask(record) {
     const cached = live.get(record.task_id);
@@ -907,6 +966,17 @@
     if (body.size && merged.media_type === 'image') merged.size = body.size;
     if (merged.media_type === 'music' && typeof body.max_duration === 'number') merged.max_duration = body.max_duration;
     if (merged.media_type === 'music' && typeof body.seed === 'string') merged.seed = body.seed;
+    if (merged.media_type === 'music' && Object.prototype.hasOwnProperty.call(body, 'duration_mode')) {
+      merged.duration_mode = body.duration_mode === 'clip' || body.duration_mode === 'full_song' ? body.duration_mode : null;
+    }
+    if (merged.media_type === 'music' && Object.prototype.hasOwnProperty.call(body, 'target_duration_seconds')) {
+      merged.target_duration_seconds = Number.isInteger(body.target_duration_seconds) ? body.target_duration_seconds : null;
+    }
+    if (merged.media_type === 'music' && Object.prototype.hasOwnProperty.call(body, 'actual_duration_seconds')) {
+      merged.actual_duration_seconds = typeof body.actual_duration_seconds === 'number' && Number.isFinite(body.actual_duration_seconds)
+        ? body.actual_duration_seconds
+        : null;
+    }
     live.set(record.task_id, merged);
     return merged;
   }
@@ -1063,8 +1133,6 @@
       prompt: $('prompt').value.trim(),
       lyrics: mediaType === 'music' ? $('lyrics').value : '',
       size: $('resolution').value,
-      custom: mediaType === 'music' ? $('custom-duration').value : '',
-      shortcut: mediaType === 'music' ? selectedShortcutValue() : '',
       seedText: mediaType === 'music' ? $('seed').value : '',
       first: mediaType === 'video' && $('mode').value !== 't2v' ? $('first').files[0] : null,
       last: mediaType === 'video' && $('mode').value === 'flf' ? $('last').files[0] : null,
@@ -1074,21 +1142,15 @@
       if (!snapshot.prompt) { setNotice('请先输入描述。', true); $('prompt').focus(); return; }
       if (snapshot.mediaType === 'video' && snapshot.mode !== 't2v' && !snapshot.first) { setNotice('请先上传参考图或首帧图片。', true); return; }
       if (snapshot.mediaType === 'video' && snapshot.mode === 'flf' && !snapshot.last) { setNotice('请上传末帧图片。', true); return; }
-      let maxDuration = null;
+      let durationChoice = null;
       let seed = '';
       if (snapshot.mediaType === 'music') {
         if (snapshot.prompt.length > 4000) { setNotice('曲风描述长度必须在 1 到 4000 个字符之间。', true); return; }
         if (snapshot.lyrics.length > 20000) { setNotice('歌词长度不能超过 20000 个字符。', true); return; }
-        const parsed = snapshot.custom.trim() ? parseDuration(snapshot.custom) : Number(snapshot.shortcut);
-        if (parsed == null || parsed.error || typeof parsed !== 'number') {
-          setNotice('最大时长必须在 0.04 到 360 秒之间。', true);
-          return;
-        }
-        maxDuration = parsed;
+        durationChoice = selectedDurationChoice();
         const canonical = canonicalSeed(snapshot.seedText);
         if (canonical == null) { setNotice('种子必须是 0 到 18446744073709551615 的十进制数字。', true); return; }
         seed = canonical;
-        if (maxDuration > 60 && !window.confirm('超过 60 秒的最大时长尚未真实验证，长任务可能超过 90 分钟上游超时。确认提交吗？')) return;
       }
       setNotice('正在提交任务……');
       let response;
@@ -1100,7 +1162,12 @@
             body:JSON.stringify({prompt:snapshot.prompt, size:snapshot.size})
           });
         } else if (snapshot.mediaType === 'music') {
-          const payload = {caption:snapshot.prompt, lyrics:snapshot.lyrics, max_duration:maxDuration};
+          const payload = {
+            caption:snapshot.prompt,
+            lyrics:snapshot.lyrics,
+            duration_mode:durationChoice.mode,
+            target_duration_seconds:durationChoice.seconds
+          };
           if (seed) payload.seed = seed;
           response = await apiFetch('/api/generate/music', {
             method:'POST',

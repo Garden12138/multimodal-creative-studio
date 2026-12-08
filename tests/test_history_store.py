@@ -198,6 +198,73 @@ console.log(JSON.stringify({
         self.assertTrue(report["legacy"])
         self.assertIn("user-1", report["mark"])
 
+    def test_new_music_duration_round_trips_and_old_music_still_loads(self):
+        report = run_store(
+            r"""
+function storageFor(data) {
+  return {
+    data: data,
+    getItem(key) { return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null; },
+    setItem(key, value) { this.data[key] = String(value); }
+  };
+}
+const oldMusic = {
+  task_id: 'a'.repeat(32),
+  media_type: 'music',
+  mode: 't2m',
+  prompt: 'old',
+  lyrics: '',
+  max_duration: 15,
+  seed: null,
+  created_at: '2026-12-01T00:00:00Z'
+};
+const fullSong = {
+  task_id: 'b'.repeat(32),
+  media_type: 'music',
+  mode: 't2m',
+  prompt: 'full',
+  lyrics: '[Verse]\nStay',
+  max_duration: 240,
+  duration_mode: 'full_song',
+  target_duration_seconds: 240,
+  seed: '9007199254740993',
+  created_at: '2026-12-08T00:00:00Z'
+};
+const broken = Object.assign({}, fullSong, {task_id: 'c'.repeat(32), max_duration: 15});
+const normalized = StudioHistory.normalizeRecord(fullSong);
+const stored = StudioHistory.persistedHistory([normalized, StudioHistory.normalizeRecord(oldMusic)]) ;
+const storage = storageFor({
+  [StudioHistory.LEGACY_HISTORY_KEY]: JSON.stringify([oldMusic, fullSong, broken])
+});
+const migrated = StudioHistory.migrateStoredHistories(storage);
+const music = migrated.histories.music;
+console.log(JSON.stringify({
+  oldValid: StudioHistory.validRecord(oldMusic),
+  fullValid: StudioHistory.validRecord(fullSong),
+  brokenValid: StudioHistory.validRecord(broken),
+  mode: normalized.duration_mode,
+  target: normalized.target_duration_seconds,
+  storedMode: stored[0].duration_mode,
+  storedTarget: stored[0].target_duration_seconds,
+  oldStoredHasMode: Object.prototype.hasOwnProperty.call(stored[1], 'duration_mode'),
+  migrated: migrated.ok,
+  prompts: music.map(item => item.prompt),
+  restoredTarget: music.find(item => item.prompt === 'full').target_duration_seconds
+}));
+"""
+        )
+        self.assertTrue(report["oldValid"])
+        self.assertTrue(report["fullValid"])
+        self.assertFalse(report["brokenValid"])
+        self.assertEqual(report["mode"], "full_song")
+        self.assertEqual(report["target"], 240)
+        self.assertEqual(report["storedMode"], "full_song")
+        self.assertEqual(report["storedTarget"], 240)
+        self.assertFalse(report["oldStoredHasMode"])
+        self.assertTrue(report["migrated"])
+        self.assertEqual(report["prompts"], ["old", "full"])
+        self.assertEqual(report["restoredTarget"], 240)
+
 
 if __name__ == "__main__":
     unittest.main()

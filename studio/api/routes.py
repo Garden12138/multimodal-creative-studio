@@ -25,7 +25,7 @@ from studio.identity import (
     require_csrf,
     require_user,
 )
-from studio.validation import parse_image_request, parse_music_request, parse_video_request
+from studio.validation import derived_duration, parse_image_request, parse_music_request, parse_video_request
 
 _MUSIC_RANGE = re.compile(r"^bytes=(\d*)-(\d*)$", re.IGNORECASE)
 
@@ -221,8 +221,17 @@ def register_routes(app) -> None:
             parsed["lyrics"],
             parsed["max_duration"],
             parsed.get("seed"),
+            duration_mode=parsed.get("duration_mode"),
+            target_duration_seconds=parsed.get("target_duration_seconds"),
         )
+        mode = created.get("duration_mode")
+        target = created.get("target_duration_seconds")
+        if mode is None:
+            mode, target = derived_duration(created["max_duration"])
         music_params = {"lyrics": parsed["lyrics"], "max_duration": created["max_duration"]}
+        if mode is not None and target is not None:
+            music_params["duration_mode"] = mode
+            music_params["target_duration_seconds"] = target
         if created.get("seed") is not None:
             music_params["seed"] = created["seed"]
         _save_history(
@@ -240,6 +249,8 @@ def register_routes(app) -> None:
             "mode": "t2m",
             "status": created["status"],
             "max_duration": created["max_duration"],
+            "duration_mode": mode,
+            "target_duration_seconds": target,
             "seed": created["seed"],
         }
 

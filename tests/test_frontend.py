@@ -63,7 +63,20 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("/assets/history-store.js", self.html)
         start = store.index("function persistedHistory")
         block = store[start : store.index("function ", start + 1)]
-        for field in ("task_id", "media_type", "mode", "prompt", "size", "duration", "created_at", "lyrics", "max_duration", "seed"):
+        for field in (
+            "task_id",
+            "media_type",
+            "mode",
+            "prompt",
+            "size",
+            "duration",
+            "created_at",
+            "lyrics",
+            "max_duration",
+            "seed",
+            "duration_mode",
+            "target_duration_seconds",
+        ):
             self.assertIn(field, block)
         for banned in ("status", "signature", "url", "api_key", "Authorization", "expires"):
             self.assertNotIn(banned, block)
@@ -102,11 +115,37 @@ class FrontendContractTests(unittest.TestCase):
         self.assertNotIn('id="stage"', self.html)
         self.assertNotIn("mode-music", self.html)
         self.assertNotIn("试听", self.html)
-        self.assertIn("请求最大时长", self.html)
-        self.assertIn("浏览器时长", self.html)
+        self.assertIn("短音乐", self.html)
+        self.assertIn("完整歌曲", self.html)
+        self.assertIn("目标时长", self.html)
+        self.assertIn("实际时长未能读取", self.html)
+        self.assertIn("旧的自由时长预算", self.html)
+        self.assertIn("已等待", self.html)
+        self.assertIn("formatActualDuration(task.actual_duration_seconds, task.duration_mode)", self.html)
+        self.assertIn("duration_mode:durationChoice.mode", self.html)
+        self.assertIn("target_duration_seconds:durationChoice.seconds", self.html)
+        for seconds, mode in (
+            ("15", "clip"),
+            ("30", "clip"),
+            ("60", "clip"),
+            ("180", "full_song"),
+            ("210", "full_song"),
+            ("240", "full_song"),
+            ("255", "full_song"),
+            ("300", "full_song"),
+        ):
+            self.assertIn(f'data-duration="{seconds}"', self.html)
+            self.assertIn(f'data-mode="{mode}"', self.html)
+        for label in ("15 秒", "30 秒", "60 秒", "3 分钟", "3.5 分钟", "4 分钟", "4.25 分钟", "5 分钟"):
+            self.assertIn(label, self.html)
         self.assertIn("刷新文件状态", self.html)
         self.assertIn("重新加载文件", self.html)
-        self.assertIn("超过 60 秒", self.html)
+        self.assertNotIn("custom-duration", self.html)
+        self.assertNotIn("浏览器时长", self.html)
+        self.assertNotIn("90 分钟", self.html)
+        self.assertNotIn("尚未真实验证", self.html)
+        self.assertNotIn("max_duration:maxDuration", self.html)
+        self.assertNotIn("heard.textContent = Number.isFinite(audio.duration)", self.html)
         self.assertIn("textContent", self.html)
         self.assertNotIn("autoplay", self.html)
         seed_start = self.html.index("function canonicalSeed")

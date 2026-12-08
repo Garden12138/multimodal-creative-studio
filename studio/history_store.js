@@ -17,7 +17,16 @@
     if (item.media_type !== 'music' || item.mode !== 't2m') return false;
     if (item.lyrics != null && typeof item.lyrics !== 'string') return false;
     if (item.seed != null && typeof item.seed !== 'string') return false;
-    return typeof item.max_duration === 'number' && isFinite(item.max_duration);
+    if (typeof item.max_duration !== 'number' || !isFinite(item.max_duration)) return false;
+    var modeSet = item.duration_mode != null && item.duration_mode !== '';
+    var targetSet = item.target_duration_seconds != null && item.target_duration_seconds !== '';
+    if (modeSet !== targetSet) return false;
+    if (!modeSet) return true;
+    if (item.duration_mode !== 'clip' && item.duration_mode !== 'full_song') return false;
+    if (typeof item.target_duration_seconds !== 'number' || !isFinite(item.target_duration_seconds)) return false;
+    if (Math.abs(item.max_duration - item.target_duration_seconds) > 1e-9) return false;
+    if (item.duration_mode === 'clip') return item.target_duration_seconds === 15 || item.target_duration_seconds === 30 || item.target_duration_seconds === 60;
+    return item.target_duration_seconds >= 180 && item.target_duration_seconds <= 300 && Math.floor(item.target_duration_seconds) === item.target_duration_seconds;
   }
 
   function normalizeRecord(item) {
@@ -30,6 +39,8 @@
       duration: item.media_type === 'video' ? 5 : null,
       lyrics: item.media_type === 'music' && typeof item.lyrics === 'string' ? item.lyrics : '',
       max_duration: item.media_type === 'music' && typeof item.max_duration === 'number' ? item.max_duration : null,
+      duration_mode: item.media_type === 'music' && (item.duration_mode === 'clip' || item.duration_mode === 'full_song') ? item.duration_mode : null,
+      target_duration_seconds: item.media_type === 'music' && typeof item.target_duration_seconds === 'number' && isFinite(item.target_duration_seconds) ? item.target_duration_seconds : null,
       seed: item.media_type === 'music' && typeof item.seed === 'string' ? item.seed : null,
       created_at: item.created_at
     };
@@ -54,6 +65,10 @@
         stored.lyrics = typeof item.lyrics === 'string' ? item.lyrics : '';
         stored.max_duration = item.max_duration;
         stored.seed = typeof item.seed === 'string' ? item.seed : null;
+        if (item.duration_mode === 'clip' || item.duration_mode === 'full_song') stored.duration_mode = item.duration_mode;
+        if (typeof item.target_duration_seconds === 'number' && isFinite(item.target_duration_seconds)) {
+          stored.target_duration_seconds = item.target_duration_seconds;
+        }
       }
       output.push(stored);
     }

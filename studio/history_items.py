@@ -4,13 +4,26 @@ import re
 from datetime import datetime, timezone
 
 from studio.errors import StudioError
-from studio.validation import IMAGE_SIZES, _max_duration, _seed
+from studio.validation import IMAGE_SIZES, _max_duration, _seed, duration_choice
 
 BROWSER_ID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 TASK_ID = re.compile(r"^[0-9a-f]{32}$")
 MODES = {"image": {"t2i"}, "video": {"t2v", "i2v", "flf"}, "music": {"t2m"}}
 PROMPT_LIMIT = {"image": 4000, "video": 2000, "music": 4000}
-ITEM_FIELDS = {"task_id", "media_type", "mode", "prompt", "created_at", "size", "duration", "lyrics", "max_duration", "seed"}
+ITEM_FIELDS = {
+    "task_id",
+    "media_type",
+    "mode",
+    "prompt",
+    "created_at",
+    "size",
+    "duration",
+    "lyrics",
+    "max_duration",
+    "seed",
+    "duration_mode",
+    "target_duration_seconds",
+}
 
 
 def parse_import(body: dict) -> tuple[str, list[dict]]:
@@ -69,18 +82,29 @@ def _params(media: str, item: dict) -> dict:
         if "duration" in item and item.get("duration") not in (None, 5):
             raise StudioError("INPUT_INVALID", "视频历史时长无效。", 422)
         return {"duration": 5}
-    _reject_extra(item, {"lyrics", "max_duration", "seed"})
+    _reject_extra(item, {"lyrics", "max_duration", "seed", "duration_mode", "target_duration_seconds"})
     lyrics = item.get("lyrics", "")
     if not isinstance(lyrics, str) or len(lyrics) > 20000:
         raise StudioError("INPUT_INVALID", "歌词必须是字符串。", 422)
-    params: dict = {"lyrics": lyrics, "max_duration": _max_duration(item.get("max_duration"))}
+    has_mode = _present(item, "duration_mode")
+    has_target = _present(item, "target_duration_seconds")
+    if has_mode != has_target:
+        raise StudioError("INPUT_INVALID", "duration_mode 和 target_duration_seconds 必须同时提供。", 422)
+    max_duration = _max_duration(item.get("max_duration"))
+    params: dict = {"lyrics": lyrics, "max_duration": max_duration}
+    if has_mode:
+        mode, target = duration_choice(item.get("duration_mode"), item.get("target_duration_seconds"))
+        if abs(max_duration - float(target)) > 1e-9:
+            raise StudioError("INPUT_INVALID", "max_duration 与 duration_mode、target_duration_seconds 冲突。", 422)
+        params["duration_mode"] = mode
+        params["target_duration_seconds"] = target
     if _present(item, "seed"):
         params["seed"] = _seed(item.get("seed"))
     return params
 
 
 def _reject_extra(item: dict, allowed: set[str]) -> None:
-    for key in ("size", "duration", "lyrics", "max_duration", "seed"):
+    for key in ("size", "duration", "lyrics", "max_duration", "seed", "duration_mode", "target_duration_seconds"):
         if key in allowed or not _present(item, key):
             continue
         raise StudioError("INPUT_INVALID", "历史记录包含不支持的字段。", 422)
